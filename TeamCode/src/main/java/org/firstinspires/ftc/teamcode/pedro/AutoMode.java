@@ -88,8 +88,8 @@ public class AutoMode extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                shoot()
-                //follow(follower, park())
+                shoot(),
+                follow(follower, park())
         );
     }
 
