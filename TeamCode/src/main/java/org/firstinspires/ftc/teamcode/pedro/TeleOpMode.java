@@ -39,10 +39,10 @@ public class TeleOpMode extends OpMode {
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        double p = 90.0;
+        double p = 130.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 16.0;
+        double f = 21.5;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
     }
@@ -61,20 +61,38 @@ public class TeleOpMode extends OpMode {
     public void loop() {
         DrivePowers powers;
 
-        if (OpModeStorage.team == "RED") {
-            powers = ManualDrive.fieldCentric(
-                    -gamepad1.left_stick_y,
-                    -gamepad1.left_stick_x,
-                    -gamepad1.right_stick_x,
-                    follower.pose().heading()
-            );
+        if (OpModeStorage.team.equalsIgnoreCase("RED")) {
+            if (OpModeStorage.role.equals("SHOOTER")) {
+                powers = ManualDrive.fieldCentric(
+                        -gamepad1.left_stick_y,
+                        -gamepad1.left_stick_x,
+                        -gamepad1.right_stick_x,
+                        follower.pose().heading()
+                );
+            } else {
+                powers = ManualDrive.fieldCentric(
+                        gamepad1.left_stick_y,
+                        gamepad1.left_stick_x,
+                        -gamepad1.right_stick_x,
+                        follower.pose().heading()
+                );
+            }
         } else {
-            powers = ManualDrive.fieldCentric(
-                    gamepad1.left_stick_y,
-                    gamepad1.left_stick_x,
-                    -gamepad1.right_stick_x,
-                    follower.pose().heading()
-            );
+            if (OpModeStorage.role.equals("SHOOTER")) {
+                powers = ManualDrive.fieldCentric(
+                        gamepad1.left_stick_y,
+                        gamepad1.left_stick_x,
+                        -gamepad1.right_stick_x,
+                        follower.pose().heading()
+                );
+            } else {
+                powers = ManualDrive.fieldCentric(
+                        gamepad1.left_stick_y,
+                        gamepad1.left_stick_x,
+                        -gamepad1.right_stick_x,
+                        follower.pose().heading()
+                );
+            }
         }
 
         ManualDrive.driveOrHold(follower, powers);

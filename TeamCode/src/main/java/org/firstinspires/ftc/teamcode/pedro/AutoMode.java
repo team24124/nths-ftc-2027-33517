@@ -31,14 +31,16 @@ public class AutoMode extends OpMode {
     String role = "...";
 
     // Red Poses
-    private final Pose redShootPose = poseFactory.of(60, 12, 90);
-    private final Pose redPassivePose = poseFactory.of(36, 132, 270);
-    private final Pose redParkPose = poseFactory.of(12, 90, 270);
+    private final Pose redShootPose = poseFactory.of(14, 11, 45);
+    private final Pose redParkPose = poseFactory.of(16, 90, 90);
+    private final Pose redPassivePose = poseFactory.of(36, 124, 270);
+    private final Pose redPassiveParkPose = poseFactory.of(16, 108, 270);
 
     // Blue Poses
-    private final Pose blueShootPose = poseFactory.of(84, 132, 270);
-    private final Pose bluePassivePose = poseFactory.of(108, 12, 90);
-    private final Pose blueParkPose = poseFactory.of(132, 18, 90);
+    private final Pose blueShootPose = poseFactory.of(133, 124, 227);
+    private final Pose blueParkPose = poseFactory.of(124, 44, 270);
+    private final Pose bluePassivePose = poseFactory.of(108, 8, 90);
+    private final Pose bluePassiveParkPose = poseFactory.of(128, 24, 90);
 
     // Path methods
     private Path park(){
@@ -46,13 +48,13 @@ public class AutoMode extends OpMode {
             if (role.equals("SHOOTER")) {
                 return Paths.line(redShootPose, redParkPose).linear(redShootPose, redParkPose);
             } else {
-                return Paths.line(redPassivePose, redParkPose).linear(redPassivePose, redParkPose);
+                return Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
             }
         } else {
             if (role.equals("SHOOTER")) {
                 return Paths.line(blueShootPose, blueParkPose).linear(blueShootPose, blueParkPose);
             } else {
-                return Paths.line(bluePassivePose, blueParkPose).linear(bluePassivePose, blueParkPose);
+                return Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
             }
         }
     }
@@ -77,19 +79,23 @@ public class AutoMode extends OpMode {
                 })
                 .setDone(() -> true);
 
-        return sequential(
-                startFlywheel,
-                waitMs(2000),
-                startFeed,
-                waitMs(2000),
-                stopFeed
-        );
+        if (role.equals("SHOOTER")) {
+            return sequential(
+                    startFlywheel,
+                    waitMs(2000),
+                    startFeed,
+                    waitMs(2000),
+                    stopFeed,
+                    follow(follower, park())
+            );
+        } else {
+            return follow(follower, park());
+        }
     }
 
     private Command autoRoutine() {
         return sequential(
-                shoot(),
-                follow(follower, park())
+                shoot()
         );
     }
 
@@ -99,23 +105,6 @@ public class AutoMode extends OpMode {
 
         follower = Constants.create(hardwareMap);
 
-        if (team.equals("RED")) {
-            if (role.equals("SHOOTER")) {
-                follower.setPose(redShootPose);
-            } else {
-                follower.setPose(redPassivePose);
-            }
-        } else {
-            if (role.equals("SHOOTER")) {
-                follower.setPose(blueShootPose);
-            } else {
-                follower.setPose(bluePassivePose);
-            }
-        }
-
-        follower = Constants.create(hardwareMap);
-        follower.setPose(OpModeStorage.autonomousEndPose);
-
         flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
@@ -123,10 +112,10 @@ public class AutoMode extends OpMode {
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        double p = 90.0;
+        double p = 130.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 16.0;
+        double f = 21.5;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
 
@@ -169,6 +158,23 @@ public class AutoMode extends OpMode {
 
         OpModeStorage.team = team;
         OpModeStorage.role = role;
+
+        if (team.equals("RED")) {
+            if (role.equals("SHOOTER")) {
+                follower.setPose(redShootPose);
+            } else {
+                follower.setPose(redPassivePose);
+            }
+        } else {
+            if (role.equals("SHOOTER")) {
+                follower.setPose(blueShootPose);
+            } else {
+                follower.setPose(bluePassivePose);
+            }
+        }
+
+        follower.update();
+
         schedule(autoRoutine());
     }
 
@@ -188,6 +194,9 @@ public class AutoMode extends OpMode {
         telemetry.addLine("====SHOOTER & INTAKE====");
         telemetry.addLine("Flywheel Targeted Velocity: " + flywheelSpeed);
         telemetry.addLine("Flywheel Velocity: " + Math.round(flywheel.getVelocity()));
+
+        telemetry.addLine(team);
+        telemetry.addLine(role);
 
         telemetry.update();
     }
