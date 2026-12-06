@@ -37,7 +37,7 @@ public class TeleOpMode extends OpMode {
         //gate = hardwareMap.get(Servo.class, "gate");
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel.setDirection(DcMotorSimple.Direction.REVERSE);
+        flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
 
         double p = 130.0;
         double i = 0.0;
@@ -111,7 +111,7 @@ public class TeleOpMode extends OpMode {
         // Outtake (takes precedent over the intake)
         if (transfer.getPower() == 0) {
             if (gamepad1.leftBumperWasPressed()) {
-                intake.setDirection(DcMotorSimple.Direction.REVERSE);
+                intake.setDirection(DcMotorSimple.Direction.FORWARD);
                 intake.setPower(1.0);
             }
 
