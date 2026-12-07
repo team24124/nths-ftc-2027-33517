@@ -111,7 +111,7 @@ public class TeleOpMode extends OpMode {
         // Outtake (takes precedent over the intake)
         if (transfer.getPower() == 0) {
             if (gamepad1.leftBumperWasPressed()) {
-                intake.setDirection(DcMotorSimple.Direction.FORWARD);
+                intake.setDirection(DcMotorSimple.Direction.REVERSE);
                 intake.setPower(1.0);
             }
 
