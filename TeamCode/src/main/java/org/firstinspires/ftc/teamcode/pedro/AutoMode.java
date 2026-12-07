@@ -12,6 +12,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
@@ -24,20 +25,23 @@ public class AutoMode extends OpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private DcMotorEx flywheel, intake, transfer;
-    double flywheelSpeed = 1150.0;
+    private Servo gate;
+    double flywheelSpeed = 1125.0;
 
     // Pass-over info
     String team = "...";
     String role = "...";
 
     // Red Poses
-    private final Pose redShootPose = poseFactory.of(14, 11, 45);
+    private final Pose redShootPose = poseFactory.of(64, 8, 90);
+    private final Pose redCheckpointPose = poseFactory.of(24, 24, 90);
     private final Pose redParkPose = poseFactory.of(16, 90, 90);
     private final Pose redPassivePose = poseFactory.of(36, 124, 270);
     private final Pose redPassiveParkPose = poseFactory.of(16, 108, 270);
 
     // Blue Poses
-    private final Pose blueShootPose = poseFactory.of(133, 124, 227);
+    private final Pose blueShootPose = poseFactory.of(80, 136, 270);
+    private final Pose blueCheckpointPose = poseFactory.of(120, 120, 270);
     private final Pose blueParkPose = poseFactory.of(124, 44, 270);
     private final Pose bluePassivePose = poseFactory.of(108, 8, 90);
     private final Pose bluePassiveParkPose = poseFactory.of(128, 24, 90);
@@ -46,13 +50,30 @@ public class AutoMode extends OpMode {
     private Path park(){
         if (team.equals("RED")) {
             if (role.equals("SHOOTER")) {
-                return Paths.line(redShootPose, redParkPose).linear(redShootPose, redParkPose);
+                return Paths.line(redCheckpointPose, redParkPose).linear(redCheckpointPose, redParkPose);
             } else {
                 return Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
             }
         } else {
             if (role.equals("SHOOTER")) {
-                return Paths.line(blueShootPose, blueParkPose).linear(blueShootPose, blueParkPose);
+                return Paths.line(blueCheckpointPose, blueParkPose).linear(blueCheckpointPose, blueParkPose);
+            } else {
+                return Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
+            }
+        }
+    }
+
+    // Checkpoint methods
+    private Path checkpoint(){
+        if (team.equals("RED")) {
+            if (role.equals("SHOOTER")) {
+                return Paths.line(redShootPose, redCheckpointPose).linear(redShootPose, redCheckpointPose);
+            } else {
+                return Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
+            }
+        } else {
+            if (role.equals("SHOOTER")) {
+                return Paths.line(blueShootPose, blueCheckpointPose).linear(blueShootPose, blueCheckpointPose);
             } else {
                 return Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
             }
@@ -66,6 +87,7 @@ public class AutoMode extends OpMode {
 
         Command startFeed = Command.build()
                 .setStart(() -> {
+                    gate.setPosition(1.0);
                     intake.setPower(1.0);
                     transfer.setPower(1.0);
                 })
@@ -82,10 +104,11 @@ public class AutoMode extends OpMode {
         if (role.equals("SHOOTER")) {
             return sequential(
                     startFlywheel,
-                    waitMs(2000),
+                    waitMs(4000),
                     startFeed,
                     waitMs(2000),
                     stopFeed,
+                    follow(follower, checkpoint()),
                     follow(follower, park())
             );
         } else {
@@ -108,14 +131,16 @@ public class AutoMode extends OpMode {
         flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
+        gate = hardwareMap.get(Servo.class, "gate");
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel.setDirection(DcMotorSimple.Direction.REVERSE);
+        flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
+        gate.setPosition(0.8);
 
         double p = 130.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 21.5;
+        double f = 17.0;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
 

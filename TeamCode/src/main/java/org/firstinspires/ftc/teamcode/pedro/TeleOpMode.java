@@ -19,10 +19,11 @@ public class TeleOpMode extends OpMode {
     private Follower follower;
     private DcMotorEx flywheel, intake, transfer;
     private Servo led;
-    //private Servo gate;
+    private Servo gate;
 
-    double flywheelSpeed = 1150.0;
+    double flywheelSpeed = 1125.0;
     boolean flywheelOn = false;
+    boolean gateOpen = false;
     boolean flywheelSpeedReached = false;
 
     @Override
@@ -34,15 +35,16 @@ public class TeleOpMode extends OpMode {
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
         led = hardwareMap.get(Servo.class, "led");
-        //gate = hardwareMap.get(Servo.class, "gate");
+        gate = hardwareMap.get(Servo.class, "gate");
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
+        gate.setPosition(0.8);
 
         double p = 130.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 21.5;
+        double f = 17.0;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
     }
@@ -97,17 +99,6 @@ public class TeleOpMode extends OpMode {
 
         ManualDrive.driveOrHold(follower, powers);
 
-        // Intake
-        if (intake.getDirection() != DcMotorSimple.Direction.REVERSE) {
-            if (gamepad1.leftTriggerWasPressed()) {
-                intake.setPower(1.0);
-            }
-
-            if (gamepad1.leftTriggerWasReleased()) {
-                intake.setPower(0.0);
-            }
-        }
-
         // Outtake (takes precedent over the intake)
         if (transfer.getPower() == 0) {
             if (gamepad1.leftBumperWasPressed()) {
@@ -134,28 +125,34 @@ public class TeleOpMode extends OpMode {
 
         // Shooter
         if (gamepad1.rightTriggerWasPressed() && flywheel.getVelocity() >= 200 && flywheelOn) {
-            //gate.setPosition(1.0);
             transfer.setPower(1.0);
             intake.setPower(1.0);
             intake.setDirection(DcMotorSimple.Direction.FORWARD);
         }
 
         if (gamepad1.rightTriggerWasReleased()) {
-            //gate.setPosition(0.0);
             transfer.setPower(0.0);
             intake.setPower(0.0);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 100 && flywheel.getVelocity() <= flywheelSpeed - 50) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 100 && flywheel.getVelocity() <= flywheelSpeed - 50 && gateOpen) {
             gamepad1.rumble(1000);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 100) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 100 && gateOpen) {
             led.setPosition(0.500);
+        } else {
+            led.setPosition(0.280);
         }
 
-        if (flywheel.getVelocity() < flywheelSpeed - 100) {
-            led.setPosition(0.280);
+        if (gamepad1.squareWasPressed()) {
+            if (gateOpen) {
+                gateOpen = false;
+                gate.setPosition(0.8);
+            } else {
+                gateOpen = true;
+                gate.setPosition(1.0);
+            }
         }
 
         // Telemetry
@@ -169,6 +166,12 @@ public class TeleOpMode extends OpMode {
         telemetry.addLine("====SHOOTER & INTAKE====");
         telemetry.addLine("Flywheel Targeted Velocity: " + flywheelSpeed);
         telemetry.addLine("Flywheel Velocity: " + Math.round(flywheel.getVelocity()));
+
+        if (gateOpen) {
+            telemetry.addLine("Gate: OPEN");
+        } else {
+            telemetry.addLine("Gate: CLOSED");
+        }
 
         telemetry.update();
         follower.update();
