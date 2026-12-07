@@ -34,49 +34,48 @@ public class AutoMode extends OpMode {
 
     // Red Poses
     private final Pose redShootPose = poseFactory.of(64, 8, 90);
-    private final Pose redCheckpointPose = poseFactory.of(24, 24, 90);
+    private final Pose redGardenPose = poseFactory.of(30, 8, 180);
+    private final Pose redGardenPose2 = poseFactory.of(12, 8, 180);
     private final Pose redParkPose = poseFactory.of(16, 90, 90);
     private final Pose redPassivePose = poseFactory.of(36, 124, 270);
     private final Pose redPassiveParkPose = poseFactory.of(16, 108, 270);
 
     // Blue Poses
     private final Pose blueShootPose = poseFactory.of(80, 136, 270);
-    private final Pose blueCheckpointPose = poseFactory.of(120, 120, 270);
     private final Pose blueParkPose = poseFactory.of(124, 44, 270);
     private final Pose bluePassivePose = poseFactory.of(108, 8, 90);
     private final Pose bluePassiveParkPose = poseFactory.of(128, 24, 90);
 
-    // Path methods
-    private Path park(){
-        if (team.equals("RED")) {
-            if (role.equals("SHOOTER")) {
-                return Paths.line(redCheckpointPose, redParkPose).linear(redCheckpointPose, redParkPose);
-            } else {
-                return Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
-            }
-        } else {
-            if (role.equals("SHOOTER")) {
-                return Paths.line(blueCheckpointPose, blueParkPose).linear(blueCheckpointPose, blueParkPose);
-            } else {
-                return Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
-            }
-        }
-    }
+    // Paths
+    private Path shootToGarden;
+    private Path gardenIntake;
+    private Path passiveToPark;
+    private Path gardenToShoot;
 
-    // Checkpoint methods
-    private Path checkpoint(){
-        if (team.equals("RED")) {
-            if (role.equals("SHOOTER")) {
-                return Paths.line(redShootPose, redCheckpointPose).linear(redShootPose, redCheckpointPose);
-            } else {
-                return Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
-            }
+    private Command intakeGarden() {
+        Command startFeed = Command.build()
+                .setStart(() -> {
+                    intake.setPower(1.0);
+                    transfer.setPower(1.0);
+                })
+                .setDone(() -> true);
+
+        Command stopFeed = Command.build()
+                .setStart(() -> {
+                    intake.setPower(0.0);
+                    transfer.setPower(0.0);
+                })
+                .setDone(() -> true);
+
+        if (role.equals("SHOOTER")) {
+            return sequential(
+                    startFeed,
+                    follow(follower, gardenIntake),
+                    waitMs(2000),
+                    stopFeed
+            );
         } else {
-            if (role.equals("SHOOTER")) {
-                return Paths.line(blueShootPose, blueCheckpointPose).linear(blueShootPose, blueCheckpointPose);
-            } else {
-                return Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
-            }
+            return null;
         }
     }
 
@@ -98,26 +97,29 @@ public class AutoMode extends OpMode {
                     flywheel.setPower(0.0);
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
+                    gate.setPosition(0.8);
                 })
                 .setDone(() -> true);
 
         if (role.equals("SHOOTER")) {
             return sequential(
                     startFlywheel,
-                    waitMs(4000),
+                    waitMs(3000),
                     startFeed,
                     waitMs(2000),
-                    stopFeed,
-                    follow(follower, checkpoint()),
-                    follow(follower, park())
+                    stopFeed
             );
         } else {
-            return follow(follower, park());
+            return follow(follower, passiveToPark);
         }
     }
 
     private Command autoRoutine() {
         return sequential(
+                shoot(),
+                follow(follower, shootToGarden),
+                intakeGarden(),
+                follow(follower,gardenToShoot),
                 shoot()
         );
     }
@@ -199,6 +201,23 @@ public class AutoMode extends OpMode {
         }
 
         follower.update();
+
+        if (team.equals("RED")) {
+            if (role.equals("SHOOTER")) {
+                shootToGarden = Paths.line(redShootPose, redGardenPose).linear(redShootPose, redGardenPose);
+                gardenIntake = Paths.line(redGardenPose, redGardenPose2).linear(redGardenPose, redGardenPose2)
+                        .with(Constants.foresightConfig.maxPathSpeed.at(0.15));
+                gardenToShoot = Paths.line(redGardenPose2, redShootPose).linear(redGardenPose2, redShootPose);
+            } else {
+                passiveToPark = Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
+            }
+        } else {
+            if (role.equals("SHOOTER")) {
+                shootToGarden = Paths.line(blueShootPose, blueParkPose).linear(blueShootPose, blueParkPose);
+            } else {
+                passiveToPark = Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
+            }
+        }
 
         schedule(autoRoutine());
     }
