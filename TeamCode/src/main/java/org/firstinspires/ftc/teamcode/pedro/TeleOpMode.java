@@ -21,10 +21,9 @@ public class TeleOpMode extends OpMode {
     private Servo led;
     private Servo gate;
 
-    double flywheelSpeed = 1125.0;
+    double flywheelSpeed = 1150.0;
     boolean flywheelOn = false;
     boolean gateOpen = false;
-    boolean flywheelSpeedReached = false;
 
     @Override
     public void init() {
@@ -37,14 +36,14 @@ public class TeleOpMode extends OpMode {
         led = hardwareMap.get(Servo.class, "led");
         gate = hardwareMap.get(Servo.class, "gate");
 
-        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
+        flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
+        flywheel.setDirection(DcMotorEx.Direction.FORWARD);
         gate.setPosition(0.8);
 
-        double p = 130.0;
+        double p = 200.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 17.0;
+        double f = 17.5;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
     }
@@ -124,7 +123,7 @@ public class TeleOpMode extends OpMode {
         }
 
         // Shooter
-        if (gamepad1.rightTriggerWasPressed() && flywheel.getVelocity() >= 200 && flywheelOn) {
+        if (gamepad1.rightTriggerWasPressed()) {
             transfer.setPower(1.0);
             intake.setPower(1.0);
             intake.setDirection(DcMotorSimple.Direction.FORWARD);
