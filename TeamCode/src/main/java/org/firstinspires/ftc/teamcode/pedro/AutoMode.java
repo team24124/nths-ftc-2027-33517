@@ -41,11 +41,11 @@ public class AutoMode extends OpMode {
     private final Pose redGardenPose2 = poseFactory.of(12, 8, 180);
     private final Pose redCheckpoint = poseFactory.of(30, 96, 270);
     private final Pose redShootPose2 = poseFactory.of(60, 130, 270);
-    private final Pose redParkPose = poseFactory.of(16, 90, 270);
+    private final Pose redParkPose = poseFactory.of(16, 96, 270);
 
     // Passive
     private final Pose redPassivePose = poseFactory.of(36, 124, 270);
-    private final Pose redPassiveParkPose = poseFactory.of(16, 108, 270);
+    private final Pose redPassiveParkPose = poseFactory.of(16, 120, 270);
 
     // BLUE POSES
     // Shooter
@@ -54,11 +54,11 @@ public class AutoMode extends OpMode {
     private final Pose blueGardenPose2 = poseFactory.of(132, 136, 0);
     private final Pose blueCheckpoint = poseFactory.of(114, 48, 90);
     private final Pose blueShootPose2 = poseFactory.of(84, 14, 90);
-    private final Pose blueParkPose = poseFactory.of(124, 44, 270);
+    private final Pose blueParkPose = poseFactory.of(132, 48, 90);
 
     // Passive
     private final Pose bluePassivePose = poseFactory.of(108, 8, 90);
-    private final Pose bluePassiveParkPose = poseFactory.of(128, 24, 90);
+    private final Pose bluePassiveParkPose = poseFactory.of(132, 24, 90);
 
     // PATHS
     // Shooter
