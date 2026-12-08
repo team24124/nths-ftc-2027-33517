@@ -1,4 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedro;
+import android.annotation.SuppressLint;
+
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 
@@ -58,6 +60,7 @@ public class TeleOpMode extends OpMode {
         led.setPosition(0.0);
     }
 
+    @SuppressLint("DefaultLocale")
     @Override
     public void loop() {
         DrivePowers powers;
@@ -164,7 +167,8 @@ public class TeleOpMode extends OpMode {
         telemetry.addLine();
         telemetry.addLine("====SHOOTER & INTAKE====");
         telemetry.addLine("Flywheel Targeted Velocity: " + flywheelSpeed);
-        telemetry.addLine("Flywheel Velocity: " + Math.round(flywheel.getVelocity()));
+        telemetry.addLine("Flywheel Velocity: " + String.format("%.1f", flywheel.getVelocity()));
+
 
         if (gateOpen) {
             telemetry.addLine("Gate: OPEN");
