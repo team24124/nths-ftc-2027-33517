@@ -5,25 +5,20 @@ import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 
 import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.Servo;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
-
-@TeleOp(name = "TeleOpMode")
+@TeleOp
 public class TeleOpMode extends OpMode {
     private Follower follower;
     private DcMotorEx flywheel, intake, transfer;
     private Servo led;
     private Servo gate;
 
-    double flywheelSpeed = 1120.0;
+    double flywheelSpeed = Configuration.baseFlywheelSpeed;
     boolean flywheelOn = false;
     boolean gateOpen = false;
 
@@ -40,14 +35,9 @@ public class TeleOpMode extends OpMode {
 
         flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorEx.Direction.FORWARD);
+        flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
+
         gate.setPosition(0.8);
-
-        double p = 200.0;
-        double i = 0.0;
-        double d = 0.0;
-        double f = 17.3;
-
-        flywheel.setVelocityPIDFCoefficients(p, i, d, f);
     }
 
     @Override
@@ -137,11 +127,11 @@ public class TeleOpMode extends OpMode {
             intake.setPower(0.0);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 100 && flywheel.getVelocity() <= flywheelSpeed - 50 && gateOpen) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 50 && flywheel.getVelocity() <= flywheelSpeed - 25 && gateOpen) {
             gamepad1.rumble(1000);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 100 && gateOpen) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 50 && gateOpen) {
             led.setPosition(0.500);
         } else {
             led.setPosition(0.280);
