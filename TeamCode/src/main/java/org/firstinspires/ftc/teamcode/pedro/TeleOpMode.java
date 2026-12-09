@@ -23,7 +23,7 @@ public class TeleOpMode extends OpMode {
     private Servo led;
     private Servo gate;
 
-    double flywheelSpeed = 1150.0;
+    double flywheelSpeed = 1120.0;
     boolean flywheelOn = false;
     boolean gateOpen = false;
 
@@ -45,7 +45,7 @@ public class TeleOpMode extends OpMode {
         double p = 200.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 17.5;
+        double f = 17.3;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
     }

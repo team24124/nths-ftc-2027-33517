@@ -28,7 +28,7 @@ public class AutoMode extends OpMode {
 
     private DcMotorEx flywheel, intake, transfer;
     private Servo gate;
-    double flywheelSpeed = 1150.0;
+    double flywheelSpeed = 1120.0;
 
     // Pass-over info
     String team = "...";
@@ -37,11 +37,12 @@ public class AutoMode extends OpMode {
     // RED POSES
     // Shooter role
     private final Pose redShootPose = poseFactory.of(64, 8, 90);
-    private final Pose redGardenPose = poseFactory.of(30, 8, 180);
-    private final Pose redGardenPose2 = poseFactory.of(12, 8, 180);
+    private final Pose redGardenPose = poseFactory.of(28, 8, 180);
+    private final Pose redGardenPose2 = poseFactory.of(11, 8, 180);
     private final Pose redCheckpoint = poseFactory.of(30, 96, 270);
-    private final Pose redShootPose2 = poseFactory.of(60, 130, 270);
-    private final Pose redParkPose = poseFactory.of(16, 96, 270);
+    private final Pose redCheckpoint2 = poseFactory.of(24, 72, 270);
+    private final Pose redShootPose2 = poseFactory.of(56, 128, 270);
+    private final Pose redParkPose = poseFactory.of(16, 90, 270);
 
     // Passive
     private final Pose redPassivePose = poseFactory.of(36, 124, 270);
@@ -50,11 +51,15 @@ public class AutoMode extends OpMode {
     // BLUE POSES
     // Shooter
     private final Pose blueShootPose = poseFactory.of(80, 136, 270);
-    private final Pose blueGardenPose = poseFactory.of(114, 136, 0);
-    private final Pose blueGardenPose2 = poseFactory.of(132, 136, 0);
+    private final Pose blueGardenPose = poseFactory.of(116, 136, 0);
+    private final Pose blueGardenPose2 = poseFactory.of(133, 136, 0);
     private final Pose blueCheckpoint = poseFactory.of(114, 48, 90);
-    private final Pose blueShootPose2 = poseFactory.of(84, 14, 90);
-    private final Pose blueParkPose = poseFactory.of(132, 48, 90);
+    private final Pose blueCheckpoint2 = poseFactory.of(120, 72, 90);
+    private final Pose blueShootPose2 = poseFactory.of(88, 10, 90);
+    private final Pose blueParkPose = poseFactory.of(128, 48, 90);
+
+    // Secondary
+    private final Pose blueSecondaryPose = poseFactory.of(80, 8, 90);
 
     // Passive
     private final Pose bluePassivePose = poseFactory.of(108, 8, 90);
@@ -67,7 +72,12 @@ public class AutoMode extends OpMode {
     private Path gardenToCheckpoint;
     private Path checkpointToShoot;
     private Path shootToCheckpoint;
-    private Path checkpointToPark;
+    private Path checkpointToCheckpoint2;
+    private Path checkpoint2ToPark;
+
+    // Secondary
+    private Path secondaryToShoot2;
+    private Path shoot2ToPark;
 
     // Passive
     private Path passiveToPark;
@@ -84,17 +94,16 @@ public class AutoMode extends OpMode {
                 .setStart(() -> {
                     intake.setPower(0.0);
                     transfer.setPower(0.0);
+                    flywheelSpeed = flywheelSpeed - 50;
                 })
                 .setDone(() -> true);
 
-        if (role.equals("SHOOTER")) {
-            return sequential(
-                    startFeed,
-                    follow(follower, gardenIntake)
-            );
-        } else {
-            return null;
-        }
+        return sequential(
+                startFeed,
+                follow(follower, gardenIntake),
+                waitMs(2000),
+                stopFeed
+        );
     }
 
     private Command shoot() {
@@ -119,17 +128,13 @@ public class AutoMode extends OpMode {
                 })
                 .setDone(() -> true);
 
-        if (role.equals("SHOOTER")) {
-            return sequential(
-                    startFlywheel,
-                    waitMs(3000),
-                    startFeed,
-                    waitMs(2000),
-                    stopFeed
-            );
-        } else {
-            return follow(follower, passiveToPark);
-        }
+        return sequential(
+                startFlywheel,
+                waitMs(3000),
+                startFeed,
+                waitMs(2000),
+                stopFeed
+        );
     }
 
     private Command autoRoutine() {
@@ -142,13 +147,15 @@ public class AutoMode extends OpMode {
                     follow(follower, checkpointToShoot),
                     shoot(),
                     follow(follower, shootToCheckpoint),
-                    follow(follower, checkpointToPark)
+                    follow(follower, checkpointToCheckpoint2),
+                    follow(follower, checkpoint2ToPark)
             );
         } else if (role.equals("SECONDARY")) {
             return sequential(
-                    waitMs(10000),
+                    follow(follower, secondaryToShoot2),
+                    //waitMs(10000),
                     shoot(),
-                    follow(follower, passiveToPark)
+                    follow(follower, shoot2ToPark)
             );
         } else {
             return sequential(
@@ -175,7 +182,7 @@ public class AutoMode extends OpMode {
         double p = 200.0;
         double i = 0.0;
         double d = 0.0;
-        double f = 17.5;
+        double f = 17.3;
 
         flywheel.setVelocityPIDFCoefficients(p, i, d, f);
 
@@ -227,12 +234,18 @@ public class AutoMode extends OpMode {
         if (team.equals("RED")) {
             if (role.equals("SHOOTER")) {
                 follower.setPose(redShootPose);
+            } else if (role.equals("SECONDARY")) {
+                flywheelSpeed = flywheelSpeed - 50;
+                follower.setPose(redShootPose2);
             } else {
                 follower.setPose(redPassivePose);
             }
         } else {
             if (role.equals("SHOOTER")) {
                 follower.setPose(blueShootPose);
+            } else if (role.equals("SECONDARY")) {
+                flywheelSpeed = flywheelSpeed - 50;
+                follower.setPose(blueSecondaryPose);
             } else {
                 follower.setPose(bluePassivePose);
             }
@@ -243,20 +256,24 @@ public class AutoMode extends OpMode {
         if (team.equals("RED")) {
             shootToGarden = Paths.line(redShootPose, redGardenPose).linear(redShootPose, redGardenPose);
             gardenIntake = Paths.line(redGardenPose, redGardenPose2).linear(redGardenPose, redGardenPose2)
-                    .with(Constants.foresightConfig.maxPathSpeed.at(0.15));
+                    .with(Constants.foresightConfig.maxPathSpeed.at(0.1));
             gardenToCheckpoint = Paths.line(redGardenPose2, redCheckpoint).linear(redGardenPose2, redCheckpoint);
             checkpointToShoot = Paths.line(redCheckpoint, redShootPose2).linear(redCheckpoint, redShootPose2);
             shootToCheckpoint = Paths.line(redShootPose2, redCheckpoint).linear(redShootPose2, redCheckpoint);
-            checkpointToPark = Paths.line(redCheckpoint, redParkPose).linear(redCheckpoint, redParkPose);
+            checkpointToCheckpoint2 = Paths.line(redCheckpoint, redCheckpoint2).linear(redCheckpoint, redCheckpoint2);
+            checkpoint2ToPark = Paths.line(redCheckpoint2, redParkPose).linear(redCheckpoint2, redParkPose);
             passiveToPark = Paths.line(redPassivePose, redPassiveParkPose).linear(redPassivePose, redPassiveParkPose);
         } else {
-            shootToGarden = Paths.line(blueShootPose, blueParkPose).linear(blueShootPose, blueParkPose);
+            secondaryToShoot2 = Paths.line(blueSecondaryPose, blueShootPose2).linear(blueSecondaryPose, blueShootPose2);
+            shoot2ToPark = Paths.line(blueShootPose2, bluePassiveParkPose).linear(blueShootPose2, bluePassiveParkPose);
+            shootToGarden = Paths.line(blueShootPose, blueGardenPose).linear(blueShootPose, blueGardenPose);
             gardenIntake = Paths.line(blueGardenPose, blueGardenPose2).linear(blueGardenPose, blueGardenPose2)
-                    .with(Constants.foresightConfig.maxPathSpeed.at(0.15));
+                    .with(Constants.foresightConfig.maxPathSpeed.at(0.1));
             gardenToCheckpoint = Paths.line(blueGardenPose2, blueCheckpoint).linear(blueGardenPose2, blueCheckpoint);
             checkpointToShoot = Paths.line(blueCheckpoint, blueShootPose2).linear(blueCheckpoint, blueShootPose2);
             shootToCheckpoint = Paths.line(blueShootPose2, blueCheckpoint).linear(blueShootPose2, blueCheckpoint);
-            checkpointToPark = Paths.line(blueCheckpoint, blueParkPose).linear(blueCheckpoint, blueParkPose);
+            checkpointToCheckpoint2 = Paths.line(blueCheckpoint, blueCheckpoint2).linear(blueCheckpoint, blueCheckpoint2);
+            checkpoint2ToPark = Paths.line(blueCheckpoint2, blueParkPose).linear(blueCheckpoint2, blueParkPose);
             passiveToPark = Paths.line(bluePassivePose, bluePassiveParkPose).linear(bluePassivePose, bluePassiveParkPose);
         }
 
