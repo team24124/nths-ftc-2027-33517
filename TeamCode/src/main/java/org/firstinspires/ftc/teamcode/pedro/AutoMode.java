@@ -19,6 +19,9 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.pedropathing.ivy.commands.Commands.*;
 
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
 import android.annotation.SuppressLint;
 
 @Autonomous
@@ -154,6 +157,18 @@ public class AutoMode extends OpMode {
         }
     }
 
+    private VoltageSensor battery;
+    private double filteredVoltage, lastAppliedVoltage;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+
+    private void applyFlywheelPIDF(double volts) {
+        double k = Configuration.nominalVoltage / volts;
+        flywheel.setVelocityPIDFCoefficients(
+                Configuration.p * k, Configuration.i * k,
+                Configuration.d * k, Configuration.f * k);
+        lastAppliedVoltage = volts;
+    }
+
     @Override
     public void init() {
         Scheduler.reset();
@@ -167,13 +182,18 @@ public class AutoMode extends OpMode {
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
-        flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
+        //flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
+
+        battery = hardwareMap.voltageSensor.iterator().next();
+        filteredVoltage = battery.getVoltage();
+        applyFlywheelPIDF(filteredVoltage);
 
         gate.setPosition(0.8);
 
         follower.update();
     }
 
+    @SuppressLint("DefaultLocale")
     @Override
     public void init_loop() {
         telemetry.addLine("====SETUP AUTO====");
@@ -185,6 +205,19 @@ public class AutoMode extends OpMode {
         telemetry.addLine("△ - Shooter");
         telemetry.addLine("□ - Secondary Shooter");
         telemetry.addLine("✖ - Passive");
+
+        double rest = battery.getVoltage();
+        telemetry.addLine("====BATTERY INFO====");
+        telemetry.addLine(String.format("Battery (rest): %.2f V", rest));
+
+        if (rest < Configuration.criticalVoltage) {
+            telemetry.addLine("!! BATTERY CRITICAL - SWAP RECOMMENDED !!");
+        } else if (rest < Configuration.warningVoltage) {
+            telemetry.addLine("Battery low - consider swapping");
+        } else {
+            telemetry.addLine("Battery OK");
+        }
+        telemetry.update();
 
         if (gamepad1.leftBumperWasPressed()) {
             team = "RED";
@@ -246,7 +279,6 @@ public class AutoMode extends OpMode {
         if (role.equals("SHOOTER")) {
             follower.setPose(shoot);
         } else if (role.equals("SECONDARY")) {
-            flywheelSpeed = flywheelSpeed - 50;
             follower.setPose(secondary);
         } else {
             follower.setPose(passive);
@@ -278,6 +310,14 @@ public class AutoMode extends OpMode {
     public void loop() {
         follower.update();
         Scheduler.execute();
+
+        if (voltageTimer.seconds() > 0.25) {
+            voltageTimer.reset();
+            filteredVoltage = 0.8 * filteredVoltage + 0.2 * battery.getVoltage();
+            if (Math.abs(filteredVoltage - lastAppliedVoltage) > 0.1) {
+                applyFlywheelPIDF(filteredVoltage);
+            }
+        }
 
         // Telemetry
         telemetry.addLine("====GENERAL====");

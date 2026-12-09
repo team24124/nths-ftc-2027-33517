@@ -11,6 +11,9 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
 @TeleOp
 public class TeleOpMode extends OpMode {
     private Follower follower;
@@ -21,6 +24,18 @@ public class TeleOpMode extends OpMode {
     double flywheelSpeed = Configuration.baseFlywheelSpeed;
     boolean flywheelOn = false;
     boolean gateOpen = false;
+
+    private VoltageSensor battery;
+    private double filteredVoltage, lastAppliedVoltage;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+
+    private void applyFlywheelPIDF(double volts) {
+        double k = Configuration.nominalVoltage / volts;
+        flywheel.setVelocityPIDFCoefficients(
+                Configuration.p * k, Configuration.i * k,
+                Configuration.d * k, Configuration.f * k);
+        lastAppliedVoltage = volts;
+    }
 
     @Override
     public void init() {
@@ -35,7 +50,11 @@ public class TeleOpMode extends OpMode {
 
         flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorEx.Direction.FORWARD);
-        flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
+        //flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
+
+        battery = hardwareMap.voltageSensor.iterator().next();
+        filteredVoltage = battery.getVoltage();
+        applyFlywheelPIDF(filteredVoltage);
 
         gate.setPosition(0.8);
     }
@@ -52,8 +71,32 @@ public class TeleOpMode extends OpMode {
 
     @SuppressLint("DefaultLocale")
     @Override
+    public void init_loop() {
+        double rest = battery.getVoltage();
+        telemetry.addLine(String.format("Battery (rest): %.2f V", rest));
+
+        if (rest < Configuration.criticalVoltage) {
+            telemetry.addLine("!! BATTERY CRITICAL - SWAP RECOMMENDED !!");
+        } else if (rest < Configuration.warningVoltage) {
+            telemetry.addLine("Battery low - consider swapping");
+        } else {
+            telemetry.addLine("Battery OK");
+        }
+        telemetry.update();
+    }
+
+    @SuppressLint("DefaultLocale")
+    @Override
     public void loop() {
         DrivePowers powers;
+
+        if (voltageTimer.seconds() > 0.25) {
+            voltageTimer.reset();
+            filteredVoltage = 0.8 * filteredVoltage + 0.2 * battery.getVoltage();
+            if (Math.abs(filteredVoltage - lastAppliedVoltage) > 0.1) {
+                applyFlywheelPIDF(filteredVoltage);
+            }
+        }
 
         if (OpModeStorage.team.equalsIgnoreCase("RED")) {
             if (OpModeStorage.role.equals("SHOOTER")) {
@@ -72,7 +115,14 @@ public class TeleOpMode extends OpMode {
                 );
             }
         } else {
-            if (OpModeStorage.role.equals("SHOOTER")) {
+            powers = ManualDrive.fieldCentric(
+                    gamepad1.left_stick_y,
+                    gamepad1.left_stick_x,
+                    -gamepad1.right_stick_x,
+                    follower.pose().heading()
+            );
+
+            /*if (OpModeStorage.role.equals("SHOOTER")) {
                 powers = ManualDrive.fieldCentric(
                         gamepad1.left_stick_y,
                         gamepad1.left_stick_x,
@@ -86,7 +136,7 @@ public class TeleOpMode extends OpMode {
                         -gamepad1.right_stick_x,
                         follower.pose().heading()
                 );
-            }
+            }*/
         }
 
         ManualDrive.driveOrHold(follower, powers);
@@ -127,11 +177,11 @@ public class TeleOpMode extends OpMode {
             intake.setPower(0.0);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 50 && flywheel.getVelocity() <= flywheelSpeed - 25 && gateOpen) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 75 && flywheel.getVelocity() <= flywheelSpeed - 50 && gateOpen) {
             gamepad1.rumble(1000);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 50 && gateOpen) {
+        if (flywheel.getVelocity() >= flywheelSpeed - 75 && gateOpen) {
             led.setPosition(0.500);
         } else {
             led.setPosition(0.280);
@@ -153,6 +203,7 @@ public class TeleOpMode extends OpMode {
                 Math.round(follower.pose().x()) + ", " +
                 Math.round(follower.pose().y()) + ", " +
                 Math.round(Math.toDegrees(follower.pose().heading())) + "°)");
+        telemetry.addLine("Battery: " + String.format("%.2f V", filteredVoltage));
 
         telemetry.addLine();
         telemetry.addLine("====SHOOTER & INTAKE====");
