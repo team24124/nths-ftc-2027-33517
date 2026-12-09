@@ -91,11 +91,18 @@ public class AutoMode extends OpMode {
                 })
                 .setDone(() -> true);
 
+        Command startFlywheel = Command.build()
+                .setStart(() -> {
+                    flywheel.setVelocity(flywheelSpeed - 50);
+                })
+                .setDone(() -> true);
+
         return sequential(
                 startFeed,
                 follow(follower, gardenIntake),
                 waitMs(2000),
-                stopFeed
+                stopFeed,
+                startFlywheel
         );
     }
 
