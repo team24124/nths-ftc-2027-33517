@@ -33,6 +33,9 @@ public class AutoMode extends OpMode {
     private Servo gate;
     double flywheelSpeed = Configuration.baseFlywheelSpeed;
 
+    private static final double TARGET_SPEED_TOLERANCE = 20;
+    private static final double FLYWHEEL_TIMEOUT_MS = 4000; // gives up on waiting if it doesn't start shooting after this amount of time
+
     // Pass-over info
     String team = "...";
     String role = "...";
@@ -96,11 +99,20 @@ public class AutoMode extends OpMode {
         );
     }
 
+    private Command waitForFlywheel(double target) {
+        final ElapsedTime timer = new ElapsedTime();
+        return Command.build()
+                .setStart(timer::reset)
+                .setDone(() ->
+                        Math.abs(flywheel.getVelocity() - target) <= TARGET_SPEED_TOLERANCE
+                                || timer.milliseconds() > FLYWHEEL_TIMEOUT_MS);
+    }
+
     private Command shoot(double shootSpeed) {
+        final double target = shootSpeed == 0.0 ? flywheelSpeed : shootSpeed;
+
         Command startFlywheel = Command.build()
-                .setStart(() -> {
-                    flywheel.setVelocity(shootSpeed == 0.0 ? flywheelSpeed : shootSpeed);
-                })
+                .setStart(() -> flywheel.setVelocity(target))
                 .setDone(() -> true);
 
         Command startFeed = Command.build()
@@ -122,7 +134,7 @@ public class AutoMode extends OpMode {
 
         return sequential(
                 startFlywheel,
-                waitMs(3000),
+                waitForFlywheel(target),
                 startFeed,
                 waitMs(2000),
                 stopFeed
