@@ -72,6 +72,7 @@ public class TeleOpMode extends OpMode {
 
     @Override
     public void stop() {
+        gate.setPosition(1.0);
         led.setPosition(0.0);
     }
 
