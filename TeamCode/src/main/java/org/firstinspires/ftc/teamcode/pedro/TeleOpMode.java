@@ -20,12 +20,12 @@ import com.qualcomm.hardware.lynx.LynxModule;
 public class TeleOpMode extends OpMode {
     private Follower follower;
     private DcMotorEx flywheel, intake, transfer;
-    private Servo led;
-    private Servo gate;
+    private Servo led, gate, flower;
 
     double flywheelSpeed = Configuration.baseFlywheelSpeed;
     boolean flywheelOn = false;
     boolean gateOpen = false;
+    boolean flowerDown = false;
 
     private VoltageSensor battery;
     private double filteredVoltage, lastAppliedVoltage;
@@ -53,6 +53,7 @@ public class TeleOpMode extends OpMode {
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
         led = hardwareMap.get(Servo.class, "led");
         gate = hardwareMap.get(Servo.class, "gate");
+        flower = hardwareMap.get(Servo.class, "flower");
 
         flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorEx.Direction.FORWARD);
@@ -172,6 +173,17 @@ public class TeleOpMode extends OpMode {
             }
         }
 
+        // Flower
+        if (gamepad1.circleWasPressed()) {
+            if (flowerDown) {
+                flowerDown = false;
+                flower.setPosition(Configuration.flowerUpPosition);
+            } else {
+                flowerDown = true;
+                flower.setPosition(Configuration.flowerDownPosition);
+            }
+        }
+
         // Shooter
         if (gamepad1.rightTriggerWasPressed()) {
             transfer.setPower(1.0);
@@ -216,13 +228,8 @@ public class TeleOpMode extends OpMode {
         telemetry.addLine("====SHOOTER & INTAKE====");
         telemetry.addLine("Flywheel Targeted Velocity: " + flywheelSpeed);
         telemetry.addLine("Flywheel Velocity: " + String.format("%.1f", flywheel.getVelocity()));
-
-
-        if (gateOpen) {
-            telemetry.addLine("Gate: OPEN");
-        } else {
-            telemetry.addLine("Gate: CLOSED");
-        }
+        telemetry.addLine("Gate: " + (gateOpen ? "OPEN" : "CLOSED"));
+        telemetry.addLine("Flower: " + (flowerDown ? "DOWN" : "UP"));
 
         telemetry.update();
         follower.update();

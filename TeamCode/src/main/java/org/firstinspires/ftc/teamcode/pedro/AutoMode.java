@@ -25,7 +25,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import android.annotation.SuppressLint;
 
-import com.qualcomm.hardware.lynx.LynxModule;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 
 @Autonomous
 public class AutoMode extends OpMode {
@@ -33,11 +33,15 @@ public class AutoMode extends OpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private DcMotorEx flywheel, intake, transfer;
-    private Servo gate;
+    private Servo gate, flower;
     double flywheelSpeed = Configuration.baseFlywheelSpeed;
 
     private static final double TARGET_SPEED_TOLERANCE = 20;
     private static final double FLYWHEEL_TIMEOUT_MS = 4000; // gives up on waiting if it doesn't start shooting after this amount of time
+
+    private static final double SHAKE_AMOUNT = 0.15;  // small wiggle size
+    private static final double SHAKE_PERIOD_MS = 80; // time per up/down flip
+    private static final double FLOWER_INTAKE_MS = 5000;
 
     // Pass-over info
     String team = "...";
@@ -45,13 +49,16 @@ public class AutoMode extends OpMode {
 
     // RED POSES (blue is derived automatically via side())
     // Shooter role
-    private final Pose redShootPose = poseFactory.of(64, 8, 90);
-    private final Pose redGardenPose = poseFactory.of(28, 8, 180);
-    private final Pose redGardenPose2 = poseFactory.of(11, 8, 180);
+    private final Pose redShootPose = poseFactory.of(64, 9, 90);
+    private final Pose redGardenPose = poseFactory.of(28, 9, 180);
+    private final Pose redGardenPose2 = poseFactory.of(12, 9, 180);
     private final Pose redCheckpoint = poseFactory.of(30, 96, 270);
     private final Pose redCheckpoint2 = poseFactory.of(24, 72, 270);
     private final Pose redShootPose2 = poseFactory.of(56, 128, 270);
     private final Pose redParkPose = poseFactory.of(16, 90, 270);
+    private final Pose redFlowerPose = poseFactory.of(51, 120, 90);
+    private final Pose redFlowerPose2 = poseFactory.of(51, 128.5, 90);
+    private final Pose redFlowerBackPose = poseFactory.of(51, 110, 90);
 
     // Secondary
     private final Pose redSecondaryPose = poseFactory.of(64, 136, 270);
@@ -67,6 +74,11 @@ public class AutoMode extends OpMode {
     private Path gardenIntake;
     private Path gardenToCheckpoint;
     private Path checkpointToShoot;
+    private Path shootToFlower;
+    private Path preFlowerToFlower;
+    private Path flowerBackOut;
+    private Path flowerToPreShoot;
+    private Path preShootToShoot;
     private Path shootToCheckpoint;
     private Path checkpointToCheckpoint2;
     private Path checkpoint2ToPark;
@@ -95,9 +107,7 @@ public class AutoMode extends OpMode {
                 .setDone(() -> true);
 
         Command startFlywheel = Command.build()
-                .setStart(() -> {
-                    flywheel.setVelocity(flywheelSpeed - 50);
-                })
+                .setStart(() -> flywheel.setVelocity(flywheelSpeed - 50))
                 .setDone(() -> true);
 
         return sequential(
@@ -106,6 +116,52 @@ public class AutoMode extends OpMode {
                 waitMs(2000),
                 stopFeed,
                 startFlywheel
+        );
+    }
+
+    private Command setFlower(double position) {
+        return Command.build()
+                .setStart(() -> flower.setPosition(position))
+                .setDone(() -> true);
+    }
+
+    private Command setFeed(double power) {
+        return Command.build()
+                .setStart(() -> {
+                    intake.setPower(power);
+                    transfer.setPower(power);
+                })
+                .setDone(() -> true);
+    }
+
+    private Command shakeFlower() {
+        final ElapsedTime total = new ElapsedTime();
+        final ElapsedTime tick = new ElapsedTime();
+        final boolean[] up = {false};
+        return Command.build()
+                .setStart(() -> { total.reset(); tick.reset(); })
+                .setExecute(() -> {
+                    if (tick.milliseconds() > SHAKE_PERIOD_MS) {
+                        tick.reset();
+                        up[0] = !up[0];
+                        flower.setPosition(up[0] ? Configuration.flowerDownPosition + SHAKE_AMOUNT : Configuration.flowerDownPosition);
+                    }
+                })
+                .setDone(() -> total.milliseconds() > FLOWER_INTAKE_MS);
+    }
+
+    private Command intakeFlower() {
+        return sequential(
+                setFlower(Configuration.flowerDownPosition),
+                waitMs(300),
+                setFeed(1.0),
+                follow(follower, shootToFlower),
+                parallel(
+                        follow(follower, preFlowerToFlower),
+                        shakeFlower()
+                ),
+                setFeed(0.0),
+                setFlower(Configuration.flowerUpPosition)
         );
     }
 
@@ -160,6 +216,11 @@ public class AutoMode extends OpMode {
                     follow(follower, gardenToCheckpoint),
                     follow(follower, checkpointToShoot),
                     shoot(flywheelSpeed - 50.0),
+                    intakeFlower(),
+                    follow(follower, flowerBackOut),
+                    follow(follower, flowerToPreShoot),
+                    follow(follower, preShootToShoot),
+                    shoot(flywheelSpeed - 50.0),
                     follow(follower, shootToCheckpoint),
                     follow(follower, checkpointToCheckpoint2),
                     follow(follower, checkpoint2ToPark)
@@ -205,6 +266,7 @@ public class AutoMode extends OpMode {
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
         gate = hardwareMap.get(Servo.class, "gate");
+        flower = hardwareMap.get(Servo.class, "flower");
 
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -233,6 +295,7 @@ public class AutoMode extends OpMode {
         telemetry.addLine("✖ - Passive");
 
         double rest = battery.getVoltage();
+        telemetry.addLine();
         telemetry.addLine("====BATTERY INFO====");
         telemetry.addLine(String.format("Battery (rest): %.2f V", rest));
 
@@ -292,6 +355,9 @@ public class AutoMode extends OpMode {
         Pose shoot       = side(redShootPose);
         Pose garden      = side(redGardenPose);
         Pose garden2     = side(redGardenPose2);
+        Pose flowerPos   = side(redFlowerPose);
+        Pose flowerPos2  = side(redFlowerPose2);
+        Pose flowerBack  = side(redFlowerBackPose);
         Pose checkpoint  = side(redCheckpoint);
         Pose checkpoint2 = side(redCheckpoint2);
         Pose shoot2      = side(redShootPose2);
@@ -310,14 +376,22 @@ public class AutoMode extends OpMode {
             follower.setPose(passive);
         }
 
+        flower.setPosition(Configuration.flowerUpPosition);
         follower.update();
 
         // Paths
         shootToGarden = Paths.line(shoot, garden).linear(shoot, garden);
         gardenIntake = Paths.line(garden, garden2).linear(garden, garden2)
-                .with(Constants.foresightConfig.maxPathSpeed.at(0.1));
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.12));
         gardenToCheckpoint = Paths.line(garden2, checkpoint).linear(garden2, checkpoint);
         checkpointToShoot = Paths.line(checkpoint, shoot2).linear(checkpoint, shoot2);
+        shootToFlower     = Paths.line(shoot2, flowerPos).linear(shoot2, flowerPos);
+        preFlowerToFlower = Paths.line(flowerPos, flowerPos2).linear(flowerPos, flowerPos2)
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.12));
+        flowerBackOut     = Paths.line(flowerPos2, flowerBack).linear(flowerPos2, flowerBack);
+        flowerToPreShoot  = Paths.line(flowerBack, forward).linear(flowerBack, forward);
+        flowerToPreShoot  = Paths.line(flowerPos2, forward).linear(flowerPos2, forward);
+        preShootToShoot   = Paths.line(forward, shoot2).linear(forward, shoot2);
         shootToCheckpoint = Paths.line(shoot2, checkpoint).linear(shoot2, checkpoint);
         checkpointToCheckpoint2 = Paths.line(checkpoint, checkpoint2).linear(checkpoint, checkpoint2);
         checkpoint2ToPark = Paths.line(checkpoint2, park).linear(checkpoint2, park);
@@ -351,6 +425,7 @@ public class AutoMode extends OpMode {
                 Math.round(follower.pose().x()) + ", " +
                 Math.round(follower.pose().y()) + ", " +
                 Math.round(Math.toDegrees(follower.pose().heading())) + "°)");
+        telemetry.addLine("Battery: " + String.format("%.2f V", filteredVoltage));
 
         telemetry.addLine();
         telemetry.addLine("====SHOOTER & INTAKE====");
