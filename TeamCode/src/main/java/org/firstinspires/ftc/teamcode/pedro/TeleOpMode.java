@@ -57,23 +57,22 @@ public class TeleOpMode extends OpMode {
 
         flywheel.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         flywheel.setDirection(DcMotorEx.Direction.FORWARD);
-        //flywheel.setVelocityPIDFCoefficients(Configuration.p, Configuration.i, Configuration.d, Configuration.f);
 
         battery = hardwareMap.voltageSensor.iterator().next();
         filteredVoltage = battery.getVoltage();
         applyFlywheelPIDF(filteredVoltage);
 
-        gate.setPosition(0.8);
+        gate.setPosition(Configuration.gateClosedPosition);
     }
 
     @Override
     public void start() {
-        led.setPosition(0.280);
+        led.setPosition(0.277);
     }
 
     @Override
     public void stop() {
-        gate.setPosition(1.0);
+        gate.setPosition(Configuration.gateOpenPosition);
         led.setPosition(0.0);
     }
 
@@ -164,24 +163,20 @@ public class TeleOpMode extends OpMode {
 
         // Flywheel
         if (gamepad1.yWasPressed()) {
-            if (flywheelOn) {
-                flywheelOn = false;
-                flywheel.setVelocity(0.0);
-            } else {
-                flywheelOn = true;
-                flywheel.setVelocity(flywheelSpeed);
-            }
+            flywheelOn = !flywheelOn;
+            flywheel.setVelocity(flywheelOn ? flywheelSpeed : 0.0);
         }
 
         // Flower
         if (gamepad1.circleWasPressed()) {
-            if (flowerDown) {
-                flowerDown = false;
-                flower.setPosition(Configuration.flowerUpPosition);
-            } else {
-                flowerDown = true;
-                flower.setPosition(Configuration.flowerDownPosition);
-            }
+            flowerDown = !flowerDown;
+            flower.setPosition(flowerDown ? Configuration.flowerDownPosition : Configuration.flowerUpPosition);
+        }
+
+        // gate
+        if (gamepad1.squareWasPressed()) {
+            gateOpen = !gateOpen;
+            gate.setPosition(gateOpen ? Configuration.gateOpenPosition : Configuration.gateClosedPosition);
         }
 
         // Shooter
@@ -200,20 +195,14 @@ public class TeleOpMode extends OpMode {
             gamepad1.rumble(1000);
         }
 
-        if (flywheel.getVelocity() >= flywheelSpeed - 75 && gateOpen) {
-            led.setPosition(0.500);
-        } else {
-            led.setPosition(0.280);
-        }
-
-        if (gamepad1.squareWasPressed()) {
-            if (gateOpen) {
-                gateOpen = false;
-                gate.setPosition(0.8);
+        if (gateOpen) {
+            if (flywheel.getVelocity() >= flywheelSpeed - 75) {
+                led.setPosition(0.5);
             } else {
-                gateOpen = true;
-                gate.setPosition(1.0);
+                led.setPosition(0.611);
             }
+        } else {
+            led.setPosition(0.277);
         }
 
         // Telemetry

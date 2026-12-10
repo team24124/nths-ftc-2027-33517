@@ -4,6 +4,9 @@ public class Configuration {
     final public static double flowerUpPosition = 0.7;
     final public static double flowerDownPosition = 0.015;
 
+    final public static double gateOpenPosition = 1.0;
+    final public static double gateClosedPosition = 0.8;
+
     // Shooter Constants
     final public static double baseFlywheelSpeed = 1100.0;
 
