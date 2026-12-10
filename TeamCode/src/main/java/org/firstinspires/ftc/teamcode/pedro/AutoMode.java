@@ -16,6 +16,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import static com.pedropathing.ivy.commands.Commands.*;
@@ -36,12 +37,13 @@ public class AutoMode extends OpMode {
     private Servo gate, flower;
     double flywheelSpeed = Configuration.baseFlywheelSpeed;
 
-    private static final double TARGET_SPEED_TOLERANCE = 20;
+    private static final double TARGET_SPEED_TOLERANCE = 20.0;
+    private static final double SHOOTPOS2_SUBTRACTION = 35.0;
     private static final double FLYWHEEL_TIMEOUT_MS = 4000; // gives up on waiting if it doesn't start shooting after this amount of time
 
-    private static final double SHAKE_AMOUNT = 0.15;  // small wiggle size
-    private static final double SHAKE_PERIOD_MS = 80; // time per up/down flip
-    private static final double FLOWER_INTAKE_MS = 5000;
+    private static final double SHAKE_AMOUNT = 0.01;  // small wiggle size
+    private static final double SHAKE_PERIOD_MS = 20; // time per up/down flip
+    private static final double FLOWER_INTAKE_MS = 4000.0;
 
     // Pass-over info
     String team = "...";
@@ -49,20 +51,20 @@ public class AutoMode extends OpMode {
 
     // RED POSES (blue is derived automatically via side())
     // Shooter role
-    private final Pose redShootPose = poseFactory.of(64, 9, 90);
-    private final Pose redGardenPose = poseFactory.of(28, 9, 180);
-    private final Pose redGardenPose2 = poseFactory.of(12, 9, 180);
-    private final Pose redCheckpoint = poseFactory.of(30, 96, 270);
+    private final Pose redShootPose = poseFactory.of(64, 8, 90);
+    private final Pose redGardenPose = poseFactory.of(28, 8, 180);
+    private final Pose redGardenPose2 = poseFactory.of(11.5, 8, 180);
+    private final Pose redCheckpoint = poseFactory.of(35, 96, 270);
     private final Pose redCheckpoint2 = poseFactory.of(24, 72, 270);
     private final Pose redShootPose2 = poseFactory.of(56, 128, 270);
     private final Pose redParkPose = poseFactory.of(16, 90, 270);
-    private final Pose redFlowerPose = poseFactory.of(51, 120, 90);
-    private final Pose redFlowerPose2 = poseFactory.of(51, 128.5, 90);
+    private final Pose redFlowerPose = poseFactory.of(53, 120, 90);
+    private final Pose redFlowerPose2 = poseFactory.of(53, 127.5, 90);
     private final Pose redFlowerBackPose = poseFactory.of(51, 110, 90);
 
     // Secondary
     private final Pose redSecondaryPose = poseFactory.of(64, 136, 270);
-    private final Pose redSecondaryForward = poseFactory.of(64, 120, 270);
+    private final Pose redSecondaryForward = poseFactory.of(64, 110, 270);
 
     // Passive
     private final Pose redPassivePose = poseFactory.of(36, 124, 270);
@@ -107,7 +109,7 @@ public class AutoMode extends OpMode {
                 .setDone(() -> true);
 
         Command startFlywheel = Command.build()
-                .setStart(() -> flywheel.setVelocity(flywheelSpeed - 50))
+                .setStart(() -> flywheel.setVelocity(flywheelSpeed - SHOOTPOS2_SUBTRACTION))
                 .setDone(() -> true);
 
         return sequential(
@@ -151,6 +153,10 @@ public class AutoMode extends OpMode {
     }
 
     private Command intakeFlower() {
+        Command startFlywheel = Command.build()
+                .setStart(() -> flywheel.setVelocity(flywheelSpeed - SHOOTPOS2_SUBTRACTION))
+                .setDone(() -> true);
+
         return sequential(
                 setFlower(Configuration.flowerDownPosition),
                 waitMs(300),
@@ -160,8 +166,7 @@ public class AutoMode extends OpMode {
                         follow(follower, preFlowerToFlower),
                         shakeFlower()
                 ),
-                setFeed(0.0),
-                setFlower(Configuration.flowerUpPosition)
+                startFlywheel
         );
     }
 
@@ -178,7 +183,10 @@ public class AutoMode extends OpMode {
         final double target = shootSpeed == 0.0 ? flywheelSpeed : shootSpeed;
 
         Command startFlywheel = Command.build()
-                .setStart(() -> flywheel.setVelocity(target))
+                .setStart(() -> {
+                    flywheel.setVelocity(target);
+                    flower.setPosition(Configuration.flowerUpPosition);
+                })
                 .setDone(() -> true);
 
         Command startFeed = Command.build()
@@ -212,15 +220,15 @@ public class AutoMode extends OpMode {
             return sequential(
                     shoot(0.0),
                     follow(follower, shootToGarden),
-                    intakeGarden(),
+                    race(intakeGarden(), waitMs(10000)),
                     follow(follower, gardenToCheckpoint),
                     follow(follower, checkpointToShoot),
-                    shoot(flywheelSpeed - 50.0),
-                    intakeFlower(),
+                    shoot(flywheelSpeed - SHOOTPOS2_SUBTRACTION),
+                    race(intakeFlower(), waitMs(6000)),
                     follow(follower, flowerBackOut),
                     follow(follower, flowerToPreShoot),
                     follow(follower, preShootToShoot),
-                    shoot(flywheelSpeed - 50.0),
+                    shoot(flywheelSpeed - SHOOTPOS2_SUBTRACTION),
                     follow(follower, shootToCheckpoint),
                     follow(follower, checkpointToCheckpoint2),
                     follow(follower, checkpoint2ToPark)
@@ -230,7 +238,7 @@ public class AutoMode extends OpMode {
                     follow(follower, secondaryForward),
                     follow(follower, secondaryToShoot2),
                     waitMs(10000),
-                    shoot(flywheelSpeed - 50.0),
+                    shoot(flywheelSpeed - SHOOTPOS2_SUBTRACTION),
                     follow(follower, shoot2ToPark)
             );
         } else {
@@ -277,6 +285,7 @@ public class AutoMode extends OpMode {
         applyFlywheelPIDF(filteredVoltage);
 
         gate.setPosition(0.8);
+        flower.setPosition(Configuration.flowerUpPosition);
 
         follower.update();
     }
@@ -376,20 +385,19 @@ public class AutoMode extends OpMode {
             follower.setPose(passive);
         }
 
-        flower.setPosition(Configuration.flowerUpPosition);
         follower.update();
 
         // Paths
         shootToGarden = Paths.line(shoot, garden).linear(shoot, garden);
         gardenIntake = Paths.line(garden, garden2).linear(garden, garden2)
-                .with(Constants.foresightConfig.maxPathSpeed.at(0.12));
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.11));
         gardenToCheckpoint = Paths.line(garden2, checkpoint).linear(garden2, checkpoint);
         checkpointToShoot = Paths.line(checkpoint, shoot2).linear(checkpoint, shoot2);
         shootToFlower     = Paths.line(shoot2, flowerPos).linear(shoot2, flowerPos);
         preFlowerToFlower = Paths.line(flowerPos, flowerPos2).linear(flowerPos, flowerPos2)
-                .with(Constants.foresightConfig.maxPathSpeed.at(0.12));
-        flowerBackOut     = Paths.line(flowerPos2, flowerBack).linear(flowerPos2, flowerBack);
-        flowerToPreShoot  = Paths.line(flowerBack, forward).linear(flowerBack, forward);
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.7));
+        flowerBackOut     = Paths.line(flowerPos2, flowerBack).linear(flowerPos2, flowerBack)
+                .with(Constants.foresightConfig.maxPathSpeed.at(0.2));
         flowerToPreShoot  = Paths.line(flowerPos2, forward).linear(flowerPos2, forward);
         preShootToShoot   = Paths.line(forward, shoot2).linear(forward, shoot2);
         shootToCheckpoint = Paths.line(shoot2, checkpoint).linear(shoot2, checkpoint);

@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.pedro;
 
 public class Configuration {
     final public static double flowerUpPosition = 0.7;
-    final public static double flowerDownPosition = 0.02;
+    final public static double flowerDownPosition = 0.015;
 
     // Shooter Constants
     final public static double baseFlywheelSpeed = 1100.0;
