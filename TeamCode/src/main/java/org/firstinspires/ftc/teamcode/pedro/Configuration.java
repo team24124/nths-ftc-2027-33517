@@ -16,6 +16,6 @@ public class Configuration {
     final public static double f = 17.3;
 
     public static double nominalVoltage = 12.5;
-    public static double warningVoltage = 11.0;
-    public static double criticalVoltage = 10.0;
+    public static double warningVoltage = 12.0;
+    public static double criticalVoltage = 11.0;
 }
