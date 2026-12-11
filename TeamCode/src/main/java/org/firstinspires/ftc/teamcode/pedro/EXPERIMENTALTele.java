@@ -43,11 +43,55 @@ public class EXPERIMENTALTele extends OpMode {
     // ---- Auto align ----
     private static final double FIELD_SIZE = 144.0;
 
-    // Red goals (field inches). Top goal = same x, y flipped across the 144 field.
+    // Per-goal aim points (field inches). Tune each independently.
     private static final double[][] RED_GOALS = {
-            {58, 52},
-            {58, FIELD_SIZE - 52}   // (58, 92)
+            {58, 52},   // bottom: works well
+            {60, 92}    // top: nudged +x (right) because it was aiming too far left
     };
+    private static final double[][] BLUE_GOALS = {
+            {86, 52},   // mirrored default, tune after testing
+            {86, 92}
+    };
+
+    // ---- Shooter geometry / auto velocity (inches) ----
+// Shooter offset from robot center, robot frame (+x forward, +y left)
+    private static final double SHOOTER_OFFSET_X = -4.0; // 4 in behind center
+    private static final double SHOOTER_OFFSET_Y = 4.0; // 4 in to the right of center
+
+    private static final double GOAL_HEIGHT = 60.0;
+    private static final double LAUNCH_HEIGHT = 11.0;
+    private static final double LAUNCH_ANGLE = Math.toRadians(60.0); // above horizontal (30 deg from vertical)
+    private static final double GRAVITY = 386.09;                    // in/s^2
+
+    private static double[] shooterPosition(double x, double y, double heading) {
+        double c = Math.cos(heading), s = Math.sin(heading);
+        return new double[]{
+                x + SHOOTER_OFFSET_X * c - SHOOTER_OFFSET_Y * s,
+                y + SHOOTER_OFFSET_X * s + SHOOTER_OFFSET_Y * c
+        };
+    }
+
+    // Calibration: shooting from (64, 8, 90 deg) at 1100 works.
+    private static final double[] REF_SHOOTER = shooterPosition(64, 8, Math.toRadians(90));
+    private static final double REF_DISTANCE =
+            Math.hypot(RED_GOALS[0][0] - REF_SHOOTER[0], RED_GOALS[0][1] - REF_SHOOTER[1]);
+    private static final double REF_VELOCITY = Configuration.baseFlywheelSpeed;
+
+    private static final double MIN_VELOCITY = 900.0;   // TUNE: safety clamps
+    private static final double MAX_VELOCITY = 1400.0;
+    private static final double VELOCITY_UPDATE_THRESHOLD = 10.0;
+
+    // Exit speed (in/s) needed to hit GOAL_HEIGHT at horizontal distance d. NaN if unreachable.
+    private static double exitSpeed(double d) {
+        double c = Math.cos(LAUNCH_ANGLE);
+        double denom = 2 * c * c * (d * Math.tan(LAUNCH_ANGLE) - (GOAL_HEIGHT - LAUNCH_HEIGHT));
+        if (denom <= 0) return Double.NaN;
+        return Math.sqrt(GRAVITY * d * d / denom);
+    }
+
+    private static final double REF_EXIT_SPEED = exitSpeed(REF_DISTANCE);
+
+    private double goalDistance = 0;
 
     // Rotation added to the target angle so the SHOOTER faces the goal.
     // 0 = front of robot shoots; Math.PI = back; Math.PI/2 = left side; -Math.PI/2 = right side
@@ -62,16 +106,15 @@ public class EXPERIMENTALTele extends OpMode {
 
     private double[] nearestGoal(double x, double y) {
         boolean red = OpModeStorage.team.equalsIgnoreCase("RED");
+        double[][] goals = red ? RED_GOALS : BLUE_GOALS;
         double[] best = null;
         double bestDist = Double.MAX_VALUE;
 
-        for (double[] g : RED_GOALS) {
-            double gx = red ? g[0] : FIELD_SIZE - g[0]; // mirror across x = 72 for blue
-            double gy = g[1];
-            double d = Math.hypot(gx - x, gy - y);
+        for (double[] g : goals) {
+            double d = Math.hypot(g[0] - x, g[1] - y);
             if (d < bestDist) {
                 bestDist = d;
-                best = new double[]{gx, gy};
+                best = g;
             }
         }
         return best;
@@ -81,18 +124,40 @@ public class EXPERIMENTALTele extends OpMode {
         return Math.atan2(Math.sin(a), Math.cos(a)); // wraps to (-pi, pi]
     }
 
-    private double alignTurnPower() {
+    // Updates target heading + shooter-to-goal distance. Call once per loop while auto-align is on.
+    private void updateAimTarget() {
         double x = follower.pose().x();
         double y = follower.pose().y();
-        double[] goal = nearestGoal(x, y);
+        double heading = follower.pose().heading();
 
-        targetHeading = Math.atan2(goal[1] - y, goal[0] - x) + SHOOTER_HEADING_OFFSET;
+        double[] goal = nearestGoal(x, y);                    // goal choice uses robot center
+        double[] shooter = shooterPosition(x, y, heading);
+
+        double dx = goal[0] - shooter[0];
+        double dy = goal[1] - shooter[1];
+        targetHeading = Math.atan2(dy, dx) + SHOOTER_HEADING_OFFSET;
+        goalDistance = Math.hypot(dx, dy);
+    }
+
+    private double alignTurnPower() {
         headingError = wrapAngle(targetHeading - follower.pose().heading());
 
         if (Math.abs(headingError) < ALIGN_DEADBAND) return 0.0;
 
         double turn = ALIGN_kP * headingError;
         return Math.max(-ALIGN_MAX_TURN, Math.min(ALIGN_MAX_TURN, turn));
+    }
+
+    private double velocityForDistance(double distance) {
+        double s = exitSpeed(distance);
+        if (Double.isNaN(s) || Double.isNaN(REF_EXIT_SPEED)) return MAX_VELOCITY;
+        double v = REF_VELOCITY * (s / REF_EXIT_SPEED);   // scale from the calibrated shot
+        return Math.max(MIN_VELOCITY, Math.min(MAX_VELOCITY, v));
+    }
+
+    private void setFlywheelTarget(double v) {
+        flywheelSpeed = v;
+        if (flywheelOn) flywheel.setVelocity(v);
     }
 
     @Override
@@ -156,6 +221,24 @@ public class EXPERIMENTALTele extends OpMode {
             }
         }
 
+        // Auto align toggle
+        if (gamepad1.crossWasPressed()) {
+            autoAlign = !autoAlign;
+            if (!autoAlign) {
+                setFlywheelTarget(Configuration.baseFlywheelSpeed); // back to default when off
+            }
+        }
+
+        if (autoAlign) {
+            updateAimTarget();
+
+            // Auto velocity (keeps running even while the driver overrides the turn)
+            double v = velocityForDistance(goalDistance);
+            if (Math.abs(v - flywheelSpeed) > VELOCITY_UPDATE_THRESHOLD) {
+                setFlywheelTarget(v);
+            }
+        }
+
         // Turn input: driver by default, auto-align when enabled (driver stick overrides)
         double turn = -gamepad1.right_stick_x;
         if (autoAlign && Math.abs(gamepad1.right_stick_x) < DRIVER_TURN_OVERRIDE) {
@@ -211,11 +294,6 @@ public class EXPERIMENTALTele extends OpMode {
             gate.setPosition(gateOpen ? Configuration.gateOpenPosition : Configuration.gateClosedPosition);
         }
 
-        // Auto align toggle
-        if (gamepad1.xWasPressed()) {
-            autoAlign = !autoAlign;
-        }
-
         // Shooter
         if (gamepad1.rightTriggerWasPressed()) {
             transfer.setPower(1.0);
@@ -259,6 +337,7 @@ public class EXPERIMENTALTele extends OpMode {
         telemetry.addLine("Auto Align: " + (autoAlign ? "ON" : "OFF") +
                 "  target " + Math.round(Math.toDegrees(targetHeading)) +
                 "°  err " + Math.round(Math.toDegrees(headingError)) + "°");
+        telemetry.addLine("Goal Distance: " + String.format("%.1f in", goalDistance));
 
         telemetry.update();
         follower.update();
