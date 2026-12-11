@@ -37,13 +37,16 @@ public class AutoMode extends OpMode {
 
     private static final double SHAKE_AMOUNT = 0.01;
     private static final double SHAKE_PERIOD_MS = 20; // time per up/down flip
-    private static final double FLOWER_INTAKE_MS = 4000.0;
-    private static final double FLOWER_TIMEOUT_MS = 7000.0;
+    private static final double FLOWER_INTAKE_MS = 2500.0;
+    private static final double FLOWER_TIMEOUT_MS = 4000.0;
 
-    private static final double GARDEN_INTAKE_MS = 4000.0;
-    private static final double GARDEN_TIMEOUT_MS = 4000.0;
+    private static final double GARDEN_INTAKE_MS = 1000.0;
+    private static final double GARDEN_TIMEOUT_MS = 7000.0;
 
     private static final double PATH_TIMEOUT_MS = 4000.0; // default path timeout
+
+    private static final double WIGGLE_AMOUNT_IN = 0.5;    // distance each way, in inches
+    private static final double WIGGLE_PERIOD_MS = 250.0;    // time per back/forth flip
 
     private Follower follower;
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -60,16 +63,20 @@ public class AutoMode extends OpMode {
     // RED POSES (blue is derived automatically via side())
     // Shooter role
     private final Pose redShootPose = poseFactory.of(64, 8, 90);
-    private final Pose redGardenPose = poseFactory.of(28, 8, 180);
-    private final Pose redGardenPose2 = poseFactory.of(11.5, 8, 180);
+    private final Pose redGardenPose = poseFactory.of(29, 8, 180);
+    private final Pose redGardenPose2 = poseFactory.of(13, 8, 180);
     private final Pose redCheckpoint = poseFactory.of(35, 96, 270);
     private final Pose redCheckpoint2 = poseFactory.of(24, 72, 270);
     private final Pose redShootPose2 = poseFactory.of(56, 128, 270);
     private final Pose redParkPose = poseFactory.of(16, 90, 270);
     private final Pose redFlowerPose = poseFactory.of(53, 120, 90);
-    private final Pose redFlowerPose2 = poseFactory.of(53, 127.5, 90);
+    private final Pose redFlowerPose2 = poseFactory.of(53, 127, 90);
     private final Pose redFlowerBackPose = poseFactory.of(51, 110, 90);
-
+    private final Pose red2FlowerPose = poseFactory.of(24, 46, 180);
+    private final Pose red2FlowerPose2 = poseFactory.of(17, 46, 180);
+    private Path wiggleOut, wiggleBack;           // flower 1
+    private Path wiggle2Out, wiggle2Back;         // flower 2
+    private Path startToFlower2, preFlower2ToFlower2, flower2ToShoot2;
 
     // Secondary
     private final Pose redSecondaryPose = poseFactory.of(64, 136, 270);
@@ -169,14 +176,39 @@ public class AutoMode extends OpMode {
                 .setDone(() -> total.milliseconds() > FLOWER_INTAKE_MS);
     }
 
+    private Command wiggleDrive(Path out, Path back, double durationMs) {
+        int flips = (int) (durationMs / WIGGLE_PERIOD_MS);
+        Command[] steps = new Command[flips];
+        for (int i = 0; i < flips; i++) {
+            steps[i] = go(i % 2 == 0 ? out : back, WIGGLE_PERIOD_MS);
+        }
+        return sequential(steps);
+    }
+
     private Command intakeFlower() {
         return sequential(
                 setFlower(Configuration.flowerDownPosition),
                 waitMs(300),
                 setFeed(1.0),
                 go(shootToFlower, FLOWER_TIMEOUT_MS),
+                go(preFlowerToFlower, PATH_TIMEOUT_MS),
                 parallel(
-                        go(preFlowerToFlower, PATH_TIMEOUT_MS),
+                        wiggleDrive(wiggleOut, wiggleBack, FLOWER_INTAKE_MS),
+                        shakeFlower()
+                ),
+                setFlywheel(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION)
+        );
+    }
+
+    private Command intakeFlower2() {
+        return sequential(
+                setFlower(Configuration.flowerDownPosition),
+                waitMs(300),
+                setFeed(1.0),
+                go(startToFlower2, FLOWER_TIMEOUT_MS),
+                go(preFlower2ToFlower2, PATH_TIMEOUT_MS),
+                parallel(
+                        wiggleDrive(wiggle2Out, wiggle2Back, FLOWER_INTAKE_MS),
                         shakeFlower()
                 ),
                 setFlywheel(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION)
@@ -205,16 +237,27 @@ public class AutoMode extends OpMode {
         if (role.equals("SHOOTER")) {
             return sequential(
                     shoot(Configuration.baseFlywheelSpeed),
-                    go(shootToGarden, PATH_TIMEOUT_MS),
-                    intakeGarden(),
-                    go(gardenToCheckpoint, PATH_TIMEOUT_MS),
-                    go(checkpointToShoot, PATH_TIMEOUT_MS),
+
+                    // --- GARDEN (disabled for now) ---
+                    // go(shootToGarden, PATH_TIMEOUT_MS),
+                    // intakeGarden(),
+                    // go(gardenToCheckpoint, PATH_TIMEOUT_MS),
+                    // go(checkpointToShoot, PATH_TIMEOUT_MS),
+                    // shoot(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION),
+
+                    // --- FLOWER 2 ---
+                    intakeFlower2(),
+                    go(flower2ToShoot2, PATH_TIMEOUT_MS),
                     shoot(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION),
+
+                    // --- ORIGINAL FLOWER ---
                     intakeFlower(),
                     go(flowerBackOut, PATH_TIMEOUT_MS),
                     go(flowerToPreShoot, PATH_TIMEOUT_MS),
                     go(forwardToShoot2, PATH_TIMEOUT_MS),
                     shoot(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION),
+
+                    // --- PARK ---
                     go(shootToCheckpoint, PATH_TIMEOUT_MS),
                     go(checkpointToCheckpoint2, PATH_TIMEOUT_MS),
                     go(checkpoint2ToPark, PATH_TIMEOUT_MS)
@@ -396,12 +439,12 @@ public class AutoMode extends OpMode {
 
         // Paths
         shootToGarden           = line(shoot, garden);
-        gardenIntake            = line(garden, garden2, 0.11);
+        gardenIntake            = line(garden, garden2, 0.105);
         gardenToCheckpoint      = line(garden2, checkpoint);
         checkpointToShoot       = line(checkpoint, shoot2);
         shootToFlower           = line(shoot2, flowerPos);
         preFlowerToFlower       = line(flowerPos, flowerPos2, 0.7);
-        flowerBackOut           = line(flowerPos2, flowerBack, 0.2);
+        flowerBackOut           = line(flowerPos2, flowerBack);
         flowerToPreShoot        = line(flowerPos2, forward);
         forwardToShoot2         = line(forward, shoot2);
         shootToCheckpoint       = line(shoot2, checkpoint);
@@ -412,6 +455,29 @@ public class AutoMode extends OpMode {
         shoot2ToPark            = line(shoot2, passivePark);
 
         passiveToPark           = line(passive, passivePark);
+
+        double h = flowerPos2.heading(); // radians
+        Pose wiggleB = poseFactory.of(
+                flowerPos2.x() + WIGGLE_AMOUNT_IN * Math.cos(h),
+                flowerPos2.y() + WIGGLE_AMOUNT_IN * Math.sin(h),
+                Math.toDegrees(h));
+        wiggleOut  = line(flowerPos2, wiggleB);
+        wiggleBack = line(wiggleB, flowerPos2);
+
+        Pose flower2Pos  = side(red2FlowerPose);
+        Pose flower2Pos2 = side(red2FlowerPose2);
+
+        startToFlower2      = line(shoot, flower2Pos);
+        preFlower2ToFlower2 = line(flower2Pos, flower2Pos2, 0.7);
+        flower2ToShoot2     = line(flower2Pos2, shoot2);
+
+        double h2 = flower2Pos2.heading();
+        Pose wiggle2B = poseFactory.of(
+                flower2Pos2.x() + WIGGLE_AMOUNT_IN * Math.cos(h2),
+                flower2Pos2.y() + WIGGLE_AMOUNT_IN * Math.sin(h2),
+                Math.toDegrees(h2));
+        wiggle2Out  = line(flower2Pos2, wiggle2B);
+        wiggle2Back = line(wiggle2B, flower2Pos2);
 
         schedule(autoRoutine());
     }
