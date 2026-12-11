@@ -66,11 +66,6 @@ public class TeleOpMode extends OpMode {
     }
 
     @Override
-    public void start() {
-        led.setPosition(0.277);
-    }
-
-    @Override
     public void stop() {
         gate.setPosition(Configuration.gateOpenPosition);
         led.setPosition(0.0);
@@ -106,21 +101,12 @@ public class TeleOpMode extends OpMode {
         }
 
         if (OpModeStorage.team.equalsIgnoreCase("RED")) {
-            if (OpModeStorage.role.equals("SHOOTER")) {
-                powers = ManualDrive.fieldCentric(
-                        -gamepad1.left_stick_y,
-                        -gamepad1.left_stick_x,
-                        -gamepad1.right_stick_x,
-                        follower.pose().heading()
-                );
-            } else {
-                powers = ManualDrive.fieldCentric(
-                        gamepad1.left_stick_y,
-                        gamepad1.left_stick_x,
-                        -gamepad1.right_stick_x,
-                        follower.pose().heading()
-                );
-            }
+            powers = ManualDrive.fieldCentric(
+                    -gamepad1.left_stick_y,
+                    -gamepad1.left_stick_x,
+                    -gamepad1.right_stick_x,
+                    follower.pose().heading()
+            );
         } else {
             powers = ManualDrive.fieldCentric(
                     gamepad1.left_stick_y,
@@ -128,22 +114,6 @@ public class TeleOpMode extends OpMode {
                     -gamepad1.right_stick_x,
                     follower.pose().heading()
             );
-
-            /*if (OpModeStorage.role.equals("SHOOTER")) {
-                powers = ManualDrive.fieldCentric(
-                        gamepad1.left_stick_y,
-                        gamepad1.left_stick_x,
-                        -gamepad1.right_stick_x,
-                        follower.pose().heading()
-                );
-            } else {
-                powers = ManualDrive.fieldCentric(
-                        gamepad1.left_stick_y,
-                        gamepad1.left_stick_x,
-                        -gamepad1.right_stick_x,
-                        follower.pose().heading()
-                );
-            }*/
         }
 
         ManualDrive.driveOrHold(follower, powers);
@@ -202,7 +172,7 @@ public class TeleOpMode extends OpMode {
                 led.setPosition(0.611);
             }
         } else {
-            led.setPosition(0.277);
+            led.setPosition(0.28);
         }
 
         // Telemetry
