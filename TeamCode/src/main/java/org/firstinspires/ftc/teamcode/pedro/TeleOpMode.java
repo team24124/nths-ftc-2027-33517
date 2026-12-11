@@ -132,7 +132,7 @@ public class TeleOpMode extends OpMode {
         }
 
         // Flywheel
-        if (gamepad1.yWasPressed()) {
+        if (gamepad1.triangleWasPressed()) {
             flywheelOn = !flywheelOn;
             flywheel.setVelocity(flywheelOn ? flywheelSpeed : 0.0);
         }
@@ -143,7 +143,7 @@ public class TeleOpMode extends OpMode {
             flower.setPosition(flowerDown ? Configuration.flowerDownPosition : Configuration.flowerUpPosition);
         }
 
-        // gate
+        // Gate
         if (gamepad1.squareWasPressed()) {
             gateOpen = !gateOpen;
             gate.setPosition(gateOpen ? Configuration.gateOpenPosition : Configuration.gateClosedPosition);
