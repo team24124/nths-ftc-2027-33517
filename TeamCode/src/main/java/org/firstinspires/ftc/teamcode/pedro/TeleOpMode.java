@@ -67,7 +67,7 @@ public class TeleOpMode extends OpMode {
 
     @Override
     public void start() {
-        led.setPosition(0.277);
+        led.setPosition(0.3);
     }
 
     @Override
@@ -202,7 +202,7 @@ public class TeleOpMode extends OpMode {
                 led.setPosition(0.611);
             }
         } else {
-            led.setPosition(0.277);
+            led.setPosition(0.3);
         }
 
         // Telemetry
