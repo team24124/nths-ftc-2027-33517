@@ -45,7 +45,7 @@ public class AutoMode extends OpMode {
 
     private static final double PATH_TIMEOUT_MS = 4000.0; // default path timeout
 
-    private static final double WIGGLE_AMOUNT_IN = 0.4;    // distance each way, in inches
+    private static final double WIGGLE_AMOUNT_IN = 0.5;    // distance each way, in inches
     private static final double WIGGLE_PERIOD_MS = 250.0;    // time per back/forth flip
 
     private Follower follower;
@@ -73,7 +73,7 @@ public class AutoMode extends OpMode {
     private final Pose redFlowerPose2 = poseFactory.of(54, 126.7, 90);
     private final Pose redFlowerBackPose = poseFactory.of(51, 112, 90);
     private final Pose red2FlowerPose = poseFactory.of(24, 47.5, 180);
-    private final Pose red2FlowerPose2 = poseFactory.of(17.5, 47.5, 180);
+    private final Pose red2FlowerPose2 = poseFactory.of(18.25, 47.5, 180);
     private Path wiggleOut, wiggleBack;           // flower 1
     private Path wiggle2Out, wiggle2Back;         // flower 2
     private Path startToFlower2, preFlower2ToFlower2, flower2ToShoot2;
