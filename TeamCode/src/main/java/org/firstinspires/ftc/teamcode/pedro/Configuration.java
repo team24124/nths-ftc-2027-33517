@@ -8,7 +8,7 @@ public class Configuration {
     final public static double gateClosedPosition = 0.8;
 
     // Shooter Constants
-    final public static double baseFlywheelSpeed = 1100.0;
+    final public static double baseFlywheelSpeed = 1115.0;
 
     final public static double p = 200.0;
     final public static double i = 0.0;

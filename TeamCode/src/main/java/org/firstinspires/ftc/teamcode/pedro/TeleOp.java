@@ -26,7 +26,7 @@ public class TeleOp extends OpMode {
     boolean gateOpen = false;
     boolean flowerDown = false;
     boolean autoAlign = false;
-    boolean autoAlignOverrideOff = true;
+    boolean autoAlignOverrideOff = false;
 
     private VoltageSensor battery;
     private double filteredVoltage, lastAppliedVoltage;
@@ -56,12 +56,7 @@ public class TeleOp extends OpMode {
     // ---- Shooter geometry / auto velocity (inches) ----
 // Shooter offset from robot center, robot frame (+x forward, +y left)
     private static final double SHOOTER_OFFSET_X = -4.0; // 4 in behind center
-    private static final double SHOOTER_OFFSET_Y = 4.0; // 4 in to the right of center
-
-    private static final double GOAL_HEIGHT = 60.0;
-    private static final double LAUNCH_HEIGHT = 11.0;
-    private static final double LAUNCH_ANGLE = Math.toRadians(60.0); // above horizontal (30 deg from vertical)
-    private static final double GRAVITY = 386.09;                    // in/s^2
+    private static final double SHOOTER_OFFSET_Y = 3.0; // 4 in to the right of center
 
     private static double[] shooterPosition(double x, double y, double heading) {
         double c = Math.cos(heading), s = Math.sin(heading);
@@ -81,15 +76,8 @@ public class TeleOp extends OpMode {
     private static final double MAX_VELOCITY = 1400.0;
     private static final double VELOCITY_UPDATE_THRESHOLD = 10.0;
 
-    // Exit speed (in/s) needed to hit GOAL_HEIGHT at horizontal distance d. NaN if unreachable.
-    private static double exitSpeed(double d) {
-        double c = Math.cos(LAUNCH_ANGLE);
-        double denom = 2 * c * c * (d * Math.tan(LAUNCH_ANGLE) - (GOAL_HEIGHT - LAUNCH_HEIGHT));
-        if (denom <= 0) return Double.NaN;
-        return Math.sqrt(GRAVITY * d * d / denom);
-    }
-
-    private static final double REF_EXIT_SPEED = exitSpeed(REF_DISTANCE);
+    // Velocity change per inch of shooter-to-goal distance. Closer = less power, farther = more.
+    private static final double VELOCITY_PER_INCH = 5.0; // TUNE
 
     private double goalDistance = 0;
 
@@ -149,9 +137,8 @@ public class TeleOp extends OpMode {
     }
 
     private double velocityForDistance(double distance) {
-        double s = exitSpeed(distance);
-        if (Double.isNaN(s) || Double.isNaN(REF_EXIT_SPEED)) return MAX_VELOCITY;
-        double v = REF_VELOCITY * (s / REF_EXIT_SPEED);   // scale from the calibrated shot
+        // Linear from the calibrated shot: decreases as the bot gets closer
+        double v = REF_VELOCITY + VELOCITY_PER_INCH * (distance - REF_DISTANCE);
         return Math.max(MIN_VELOCITY, Math.min(MAX_VELOCITY, v));
     }
 
