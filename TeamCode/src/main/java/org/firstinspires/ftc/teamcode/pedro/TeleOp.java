@@ -43,14 +43,15 @@ public class TeleOp extends OpMode {
     // ---- Auto align ----
     private static final double FIELD_SIZE = 144.0;
 
-    // Per-goal aim points (field inches). Tune each independently.
+    // Per-goal aim: {x, y, heading trim in degrees}. Tune each independently.
+    // Trim rotates the final aim relative to the robot: + = aim more LEFT, - = aim more RIGHT.
     private static final double[][] RED_GOALS = {
-            {58, 52},   // bottom: works well
-            {60, 92}    // top: nudged +x (right) because it was aiming too far left
+            {58, 52, 0.0},   // bottom: works well
+            {60, 92, 3.0}    // top: was aiming too far right -> trim left (TUNE)
     };
     private static final double[][] BLUE_GOALS = {
-            {86, 52},   // mirrored default, tune after testing
-            {86, 92}
+            {86, 52, 0.0},   // mirrored default, tune after testing
+            {86, 92, 3.0}    // top: same left trim as red (TUNE)
     };
 
     // ---- Shooter geometry / auto velocity (inches) ----
@@ -123,7 +124,7 @@ public class TeleOp extends OpMode {
 
         double dx = goal[0] - shooter[0];
         double dy = goal[1] - shooter[1];
-        targetHeading = Math.atan2(dy, dx) + SHOOTER_HEADING_OFFSET;
+        targetHeading = Math.atan2(dy, dx) + SHOOTER_HEADING_OFFSET + Math.toRadians(goal[2]);
         goalDistance = Math.hypot(dx, dy);
     }
 
