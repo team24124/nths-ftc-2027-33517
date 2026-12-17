@@ -10,7 +10,7 @@ public class Configuration {
     // Shooter Constants
     final public static double baseFlywheelSpeed = 1115.0;
 
-    final public static double p = 200.0;
+    final public static double p = 300.0;
     final public static double i = 0.0;
     final public static double d = 0.0;
     final public static double f = 17.3;

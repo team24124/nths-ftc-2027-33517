@@ -32,13 +32,13 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 public class AutoMode extends OpMode {
     private static final double TARGET_SPEED_TOLERANCE = 20.0;
     private static final double SHOOTPOS2_SUBTRACTION = 25.0;
-    private static final double CYCLE_TIME_MS = 2000.0;
+    private static final double CYCLE_TIME_MS = 1000.0;
     private static final double FLYWHEEL_TIMEOUT_MS = 4000.0;
 
     private static final double SHAKE_AMOUNT = 0.01;
     private static final double SHAKE_PERIOD_MS = 20; // time per up/down flip
-    private static final double FLOWER_INTAKE_MS = 3000.0;
-    private static final double FLOWER_TIMEOUT_MS = 3000.0;
+    private static final double FLOWER_INTAKE_MS = 2000.0;
+    private static final double FLOWER_TIMEOUT_MS = 4000.0;
 
     private static final double GARDEN_INTAKE_MS = 1000.0;
     private static final double GARDEN_TIMEOUT_MS = 7000.0;
@@ -66,21 +66,22 @@ public class AutoMode extends OpMode {
     private final Pose redGardenPose = poseFactory.of(29, 8, 180);
     private final Pose redGardenPose2 = poseFactory.of(13, 8, 180);
     private final Pose redCheckpoint = poseFactory.of(35, 96, 270);
-    private final Pose redCheckpoint2 = poseFactory.of(24, 72, 270);
+    private final Pose redCheckpoint2 = poseFactory.of(24, 80, 270);
     private final Pose redShootPose2 = poseFactory.of(60, 128, 270);
     private final Pose redParkPose = poseFactory.of(16, 90, 270);
     private final Pose redFlowerPose = poseFactory.of(54, 120, 90);
     private final Pose redFlowerPose2 = poseFactory.of(54, 126, 90);
-    private final Pose redFlowerBackPose = poseFactory.of(51, 112, 90);
-    private final Pose red2FlowerPose = poseFactory.of(25, 47.5, 180);
-    private final Pose red2FlowerPose2 = poseFactory.of(17, 47.5, 180);
+    private final Pose redFlowerBackPose = poseFactory.of(51, 114, 90);
+    private final Pose red2FlowerPose = poseFactory.of(22, 43, 180);
+    private final Pose red2FlowerPose2 = poseFactory.of(17, 43, 180);
+    private final Pose red2FlowerExitPose = poseFactory.of(40, 112, 270);
     private Path wiggleOut, wiggleBack;           // flower 1
     private Path wiggle2Out, wiggle2Back;         // flower 2
-    private Path startToFlower2, preFlower2ToFlower2, flower2ToShoot2;
+    private Path startToFlower2, preFlower2ToFlower2, flower2ToExit, exitToShoot2;
 
     // Secondary
     private final Pose redSecondaryPose = poseFactory.of(64, 136, 270);
-    private final Pose redSecondaryForward = poseFactory.of(64, 110, 270);
+    private final Pose redSecondaryForward = poseFactory.of(64, 120, 270);
 
     // Passive
     private final Pose redPassivePose = poseFactory.of(36, 136, 270);
@@ -247,7 +248,8 @@ public class AutoMode extends OpMode {
 
                     // --- FLOWER 2 ---
                     intakeFlower2(),
-                    go(flower2ToShoot2, PATH_TIMEOUT_MS),
+                    go(flower2ToExit, PATH_TIMEOUT_MS),
+                    go(exitToShoot2, PATH_TIMEOUT_MS),
                     shoot(Configuration.baseFlywheelSpeed - SHOOTPOS2_SUBTRACTION),
 
                     // --- ORIGINAL FLOWER ---
@@ -470,10 +472,12 @@ public class AutoMode extends OpMode {
 
         Pose flower2Pos  = side(red2FlowerPose);
         Pose flower2Pos2 = side(red2FlowerPose2);
+        Pose flower2Exit = side(red2FlowerExitPose);
 
         startToFlower2      = line(shoot, flower2Pos);
         preFlower2ToFlower2 = line(flower2Pos, flower2Pos2, 0.7);
-        flower2ToShoot2     = line(flower2Pos2, shoot2);
+        flower2ToExit       = line(flower2Pos2, flower2Exit);
+        exitToShoot2        = line(flower2Exit, shoot2);
 
         double h2 = flower2Pos2.heading();
         Pose wiggle2B = poseFactory.of(

@@ -5,6 +5,7 @@ import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.ManualDrive;
 
 import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -40,24 +41,34 @@ public class TeleOp extends OpMode {
         lastAppliedVoltage = volts;
     }
 
-    // ---- Auto align ----
     private static final double FIELD_SIZE = 144.0;
 
-    // Per-goal aim: {x, y, heading trim in degrees}. Tune each independently.
-    // Trim rotates the final aim relative to the robot: + = aim more LEFT, - = aim more RIGHT.
+    private static final double ROBOT_HALF_LENGTH = 9.0; // center to back/front
+    private static final double ROBOT_HALF_WIDTH = 9.0; // center to left/right
+    private static final double RESET_HEADING_DEG = 90.0;
+
+    private void resetPoseToCorner() {
+        double x = ROBOT_HALF_WIDTH;
+        double y = ROBOT_HALF_LENGTH;
+        if (!OpModeStorage.team.equalsIgnoreCase("RED")) {
+            x = FIELD_SIZE - x;
+            y = FIELD_SIZE - y;
+        }
+        follower.setPose(new Pose(x, y, Math.toRadians(RESET_HEADING_DEG)));
+    }
+
+    // {x, y, aim trim in degrees (+ = left)}
     private static final double[][] RED_GOALS = {
-            {58, 52, 0.0},   // bottom: works well
-            {60, 92, 3.0}    // top: was aiming too far right -> trim left (TUNE)
+            {58, 52, 0.0},
+            {60, 92, 3.0}
     };
     private static final double[][] BLUE_GOALS = {
-            {86, 52, 0.0},   // mirrored default, tune after testing
-            {86, 92, 3.0}    // top: same left trim as red (TUNE)
+            {86, 52, 0.0},
+            {86, 92, 3.0}
     };
 
-    // ---- Shooter geometry / auto velocity (inches) ----
-// Shooter offset from robot center, robot frame (+x forward, +y left)
-    private static final double SHOOTER_OFFSET_X = -4.0; // 4 in behind center
-    private static final double SHOOTER_OFFSET_Y = 3.0; // 4 in to the right of center
+    private static final double SHOOTER_OFFSET_X = -4.0;
+    private static final double SHOOTER_OFFSET_Y = 3.0;
 
     private static double[] shooterPosition(double x, double y, double heading) {
         double c = Math.cos(heading), s = Math.sin(heading);
@@ -67,29 +78,25 @@ public class TeleOp extends OpMode {
         };
     }
 
-    // Calibration: shooting from (64, 8, 90 deg) at 1100 works.
     private static final double[] REF_SHOOTER = shooterPosition(64, 8, Math.toRadians(90));
     private static final double REF_DISTANCE =
             Math.hypot(RED_GOALS[0][0] - REF_SHOOTER[0], RED_GOALS[0][1] - REF_SHOOTER[1]);
     private static final double REF_VELOCITY = Configuration.baseFlywheelSpeed;
 
-    private static final double MIN_VELOCITY = 900.0;   // TUNE: safety clamps
+    private static final double MIN_VELOCITY = 900.0;
     private static final double MAX_VELOCITY = 1400.0;
     private static final double VELOCITY_UPDATE_THRESHOLD = 10.0;
-
-    // Velocity change per inch of shooter-to-goal distance. Closer = less power, farther = more.
-    private static final double VELOCITY_PER_INCH = 5.0; // TUNE
+    private static final double VELOCITY_PER_INCH = 5.0;
 
     private double goalDistance = 0;
 
-    // Rotation added to the target angle so the SHOOTER faces the goal.
-    // 0 = front of robot shoots; Math.PI = back; Math.PI/2 = left side; -Math.PI/2 = right side
     private static final double SHOOTER_HEADING_OFFSET = 0.0;
+    private static final double GLOBAL_AIM_TRIM_DEG = 1.0; // + = left
 
-    private static final double ALIGN_kP = 1.2;                      // turn power per radian of error
+    private static final double ALIGN_kP = 1.2;
     private static final double ALIGN_MAX_TURN = 0.8;
     private static final double ALIGN_DEADBAND = Math.toRadians(2);
-    private static final double DRIVER_TURN_OVERRIDE = 0.1;          // right stick cancels auto turn
+    private static final double DRIVER_TURN_OVERRIDE = 0.1;
 
     private double targetHeading = 0, headingError = 0;
 
@@ -110,21 +117,20 @@ public class TeleOp extends OpMode {
     }
 
     private static double wrapAngle(double a) {
-        return Math.atan2(Math.sin(a), Math.cos(a)); // wraps to (-pi, pi]
+        return Math.atan2(Math.sin(a), Math.cos(a));
     }
 
-    // Updates target heading + shooter-to-goal distance. Call once per loop while auto-align is on.
     private void updateAimTarget() {
         double x = follower.pose().x();
         double y = follower.pose().y();
         double heading = follower.pose().heading();
 
-        double[] goal = nearestGoal(x, y);                    // goal choice uses robot center
+        double[] goal = nearestGoal(x, y);
         double[] shooter = shooterPosition(x, y, heading);
 
         double dx = goal[0] - shooter[0];
         double dy = goal[1] - shooter[1];
-        targetHeading = Math.atan2(dy, dx) + SHOOTER_HEADING_OFFSET + Math.toRadians(goal[2]);
+        targetHeading = Math.atan2(dy, dx) + SHOOTER_HEADING_OFFSET + Math.toRadians(GLOBAL_AIM_TRIM_DEG + goal[2]);
         goalDistance = Math.hypot(dx, dy);
     }
 
@@ -138,12 +144,10 @@ public class TeleOp extends OpMode {
     }
 
     private double velocityForDistance(double distance) {
-        // Linear from the calibrated shot: decreases as the bot gets closer
         double v = REF_VELOCITY + VELOCITY_PER_INCH * (distance - REF_DISTANCE);
         return Math.max(MIN_VELOCITY, Math.min(MAX_VELOCITY, v));
     }
 
-    // Single place to turn auto-align on/off so the flywheel speed always resets when it turns off
     private void setAutoAlign(boolean on) {
         if (on == autoAlign) return;
         autoAlign = on;
@@ -218,24 +222,25 @@ public class TeleOp extends OpMode {
             }
         }
 
-        // Auto align override: cross completely disables auto-align regardless of the gate
         if (gamepad1.crossWasPressed()) {
             autoAlignOverrideOff = !autoAlignOverrideOff;
-            // On: force off. Off again: resume following the gate state.
             setAutoAlign(!autoAlignOverrideOff && gateOpen);
+        }
+
+        if (gamepad1.dpadUpWasPressed()) {
+            resetPoseToCorner();
+            gamepad1.rumble(300);
         }
 
         if (autoAlign) {
             updateAimTarget();
 
-            // Auto velocity (keeps running even while the driver overrides the turn)
             double v = velocityForDistance(goalDistance);
             if (Math.abs(v - flywheelSpeed) > VELOCITY_UPDATE_THRESHOLD) {
                 setFlywheelTarget(v);
             }
         }
 
-        // Turn input: driver by default, auto-align when enabled (driver stick overrides)
         double turn = -gamepad1.right_stick_x;
         if (autoAlign && Math.abs(gamepad1.right_stick_x) < DRIVER_TURN_OVERRIDE) {
             turn = alignTurnPower();
@@ -284,7 +289,7 @@ public class TeleOp extends OpMode {
             flower.setPosition(flowerDown ? Configuration.flowerDownPosition : Configuration.flowerUpPosition);
         }
 
-        // Gate (also drives auto-align: open = on, closed = off, unless overridden)
+        // Gate
         if (gamepad1.squareWasPressed()) {
             gateOpen = !gateOpen;
             gate.setPosition(gateOpen ? Configuration.gateOpenPosition : Configuration.gateClosedPosition);
